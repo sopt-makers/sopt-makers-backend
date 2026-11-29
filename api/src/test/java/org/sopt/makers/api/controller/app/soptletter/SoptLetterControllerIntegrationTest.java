@@ -52,6 +52,19 @@ class SoptLetterControllerIntegrationTest extends SoptLetterIntegrationTestSuppo
   }
 
   @Test
+  @DisplayName("주제 목록은 만든 시각과 상관없이 기본 주제를 먼저 준다")
+  void topicsPutDefaultFirst() throws Exception {
+    long normalTopic = topic("개별 주제", null, false, now.minusDays(1), now.plusDays(1), now);
+    long defaultTopic =
+        topic("기본 주제", null, true, now.minusDays(1), now.plusDays(1), now.minusDays(1));
+
+    mvc.perform(get(BASE + "/topics"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.topics[0].topicId").value(defaultTopic))
+        .andExpect(jsonPath("$.data.topics[1].topicId").value(normalTopic));
+  }
+
+  @Test
   @DisplayName("메시지를 작성하면 작성한 메시지를 돌려준다")
   void writeMessage() throws Exception {
     long topic = topic("기본 주제", null, true, now.minusDays(1), now.plusDays(1), now);
