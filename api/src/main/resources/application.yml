@@ -5,12 +5,18 @@ spring:
       - classpath:security.yml
       - classpath:external.yml
 
+server:
+  forward-headers-strategy: framework
+  
 management:
   endpoints:
     web:
       exposure:
         include: health
       base-path: ${ACTUATOR_PATH}
+
+admin:
+  key: ${ADMIN_KEY:}
 
 auth:
   bypass-login:
@@ -26,6 +32,8 @@ internal:
     api-key: ${INTERNAL_PLATFORM_API_KEY:}
 
 crew:
+  dining:
+    default-image: ${DINING_IMAGE:}
   apikey: ${CREW_API_KEY:}
   slack:
     api-auth-token: ${SLACK_API_AUTH_TOKEN:}

@@ -1,7 +1,9 @@
 package org.sopt.makers.domain.official.project.adapter;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.sopt.makers.domain.official.project.Project;
@@ -29,7 +31,11 @@ public class PlaygroundInternalProjectAdapter implements ProjectClientPort {
 
   @Override
   public List<Project> fetchAll() {
-    return officialProjectPort.fetchAll().stream().map(this::toProject).toList();
+    Set<String> names = new HashSet<>();
+    return officialProjectPort.fetchAll().stream()
+        .filter(project -> names.add(project.name()))
+        .map(this::toProject)
+        .toList();
   }
 
   @Override
@@ -50,9 +56,11 @@ public class PlaygroundInternalProjectAdapter implements ProjectClientPort {
         parseCategory(info.category()),
         parseServiceTypes(info.serviceType()),
         info.summary(),
+        info.detail(),
         info.logoImage(),
         info.thumbnailImage(),
         info.isFounding(),
+        info.isAvailable(),
         info.links().stream()
             .map(l -> new ProjectLink(parseLinkType(l.linkTitle()), l.linkUrl()))
             .toList());
@@ -84,6 +92,7 @@ public class PlaygroundInternalProjectAdapter implements ProjectClientPort {
         info.thumbnailImage(),
         projectImage,
         info.isFounding(),
+        info.isAvailable(),
         info.startAt(),
         info.endAt(),
         info.createdAt(),
@@ -119,25 +128,21 @@ public class PlaygroundInternalProjectAdapter implements ProjectClientPort {
   }
 
   private ProjectLinkType parseLinkType(String title) {
-    if (title == null) return ProjectLinkType.WEBSITE;
-    return switch (title) {
-      case "website" -> ProjectLinkType.WEBSITE;
-      case "googlePlay" -> ProjectLinkType.GOOGLE_PLAYSTORE;
-      case "appStore" -> ProjectLinkType.APP_STORE;
-      case "github" -> ProjectLinkType.GITHUB;
-      case "media" -> ProjectLinkType.MEDIA;
-      case "instagram" -> ProjectLinkType.INSTAGRAM;
-      default -> ProjectLinkType.WEBSITE;
-    };
+    return ProjectLinkType.fromValue(title)
+        .orElseGet(
+            () -> {
+              log.warn("알 수 없는 링크 종류: {}", title);
+              return ProjectLinkType.WEBSITE;
+            });
   }
 
   private ProjectMemberRole parseMemberRole(String role) {
     if (role == null) return null;
-    try {
-      return ProjectMemberRole.valueOf(role);
-    } catch (IllegalArgumentException e) {
-      log.warn("알 수 없는 멤버 역할: {}", role);
-      return null;
-    }
+    return ProjectMemberRole.fromValue(role)
+        .orElseGet(
+            () -> {
+              log.warn("알 수 없는 멤버 역할: {}", role);
+              return null;
+            });
   }
 }

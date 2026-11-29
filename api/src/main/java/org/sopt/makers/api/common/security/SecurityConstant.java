@@ -13,6 +13,7 @@ public final class SecurityConstant {
   public static final String ROLE_PREFIX = "ROLE_";
   public static final String INTERNAL_SERVICE = "INTERNAL_SERVICE";
   public static final String ADMIN = "ADMIN";
+  public static final String ALARM_STATUS_UPDATE_PATH = "/api/v1/alarms/*";
   public static final String PATTERN_ALL = "/**";
 
   public static final String[] CORS_ALLOWED_ORIGINS = {
@@ -20,6 +21,11 @@ public final class SecurityConstant {
     "http://localhost:5173",
     "https://sopt-internal-dev.sopt.org",
     "https://playground.sopt.org",
+    "https://sopt.org",
+    "https://www.sopt.org",
+    "https://www.dev.sopt.org",
+    "https://admins.sopt.org",
+    "https://dev.admins.sopt.org",
     "https://sopt-auth-frontend-test.pages.dev",
     "https://sopt-org-frontend-git-test-daeuns-projects-025386f4.vercel.app",
     "https://sopt-operation-frontend-3yc.pages.dev"
@@ -34,17 +40,30 @@ public final class SecurityConstant {
 
   public static final List<String> JWT_WHITELIST =
       List.of(
-          "/api/v1/auth",
+          "/api/v1/auth/phone",
+          "/api/v1/auth/verify/phone",
+          "/api/v1/auth/signup",
+          "/api/v1/auth/login",
+          "/api/v1/auth/refresh",
           "/api/v1/official",
+          "/v2/homepage",
+          "/v2/recruit",
+          "/v2/projects",
+          "/v2/reviews",
+          "/v2/homepage-reviews",
+          "/v2/soptstory",
+          "/v2/s3",
+          "/v2/visitor",
+          "/v2/notification",
           "/api/v1/social/accounts",
-          "/api/v1/admin/auth/login",
-          "/api/v1/admin/auth/refresh",
-          "/api/v1/admin/banners/images",
+          "/api/v1/popups",
+          "/api/v1/banners/images",
           "/slack/emoji",
           "/api/v2/admin/soptamp",
           "/api/v2/admin/notification",
           "/api/v2/config",
           "/api/v2/firebase",
+          "/api/v1/popups",
           "/error",
           "/swagger-ui.html",
           "/swagger-ui",

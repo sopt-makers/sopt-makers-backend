@@ -65,7 +65,8 @@ public class OfficialProjectAdapter implements OfficialProjectPort {
         project.logoImage(),
         project.thumbnailImage(),
         project.images(),
-        project.isFounding(),
+        Boolean.TRUE.equals(project.isFounding()),
+        Boolean.TRUE.equals(project.isAvailable()),
         project.startAt(),
         project.endAt(),
         project.createdAt(),
@@ -83,9 +84,11 @@ public class OfficialProjectAdapter implements OfficialProjectPort {
         project.category(),
         project.serviceType(),
         project.summary(),
+        project.detail(),
         project.logoImage(),
         project.thumbnailImage(),
-        project.isFounding(),
+        Boolean.TRUE.equals(project.isFounding()),
+        Boolean.TRUE.equals(project.isAvailable()),
         links);
   }
 }
