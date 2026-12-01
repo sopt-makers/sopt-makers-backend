@@ -5,9 +5,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.sopt.makers.core.type.Part;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
 import org.sopt.makers.domain.admin.alarm.AlarmContent;
@@ -19,7 +17,6 @@ import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.sopt.makers.domain.admin.alarm.exception.AlarmException;
 import org.sopt.makers.domain.admin.alarm.exception.AlarmFailure;
 import org.sopt.makers.domain.admin.alarm.port.AlarmInstantSenderPort;
-import org.sopt.makers.domain.admin.alarm.port.AlarmMemberQueryPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleDeleterPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleSenderPort;
@@ -36,13 +33,14 @@ public class AlarmService {
   private static final String DATETIME_FORMAT = DATE_FORMAT + " " + TIME_FORMAT;
 
   private final AlarmRepositoryPort alarmRepositoryPort;
-  private final AlarmMemberQueryPort alarmMemberQueryPort;
+  private final AlarmTargetResolver alarmTargetResolver;
   private final AlarmInstantSenderPort alarmInstantSenderPort;
   private final AlarmScheduleSenderPort alarmScheduleSenderPort;
   private final AlarmScheduleDeleterPort alarmScheduleDeleterPort;
 
   @Transactional
   public long sendInstantAlarm(SendInstantAlarmCommand command) {
+    rejectOfficialNoticeCategory(command.category());
     AlarmTarget target = command.toTarget();
     AlarmContent content = command.toContent();
     Alarm alarm = Alarm.instant(target, content);
@@ -58,6 +56,7 @@ public class AlarmService {
 
   @Transactional
   public long sendScheduleAlarm(SendScheduleAlarmCommand command) {
+    rejectOfficialNoticeCategory(command.category());
     AlarmTarget target = command.toTarget();
     AlarmContent content = command.toContent();
     LocalDateTime intendedAt = parseDateTime(command.postDate(), command.postTime());
@@ -89,6 +88,9 @@ public class AlarmService {
         alarmRepositoryPort
             .findById(alarmId)
             .orElseThrow(() -> new AlarmException(AlarmFailure.NOT_FOUND_ALARM));
+    if (alarm.isNoticeAlarm()) {
+      throw new AlarmException(AlarmFailure.NOT_DELETABLE_NOTICE_ALARM);
+    }
     boolean wasScheduled = alarm.isScheduled();
     alarmRepositoryPort.delete(alarm);
     if (wasScheduled) {
@@ -108,25 +110,17 @@ public class AlarmService {
   }
 
   private List<String> extractTargetIds(AlarmTarget target) {
-    AlarmTargetType targetType = target.targetType();
-    if (targetType.equals(AlarmTargetType.CSV)) {
-      return target.targetIds();
+    if (target.targetType() == null) {
+      throw new AlarmException(AlarmFailure.INVALID_ALARM_TARGET_TYPE);
     }
+    return alarmTargetResolver.resolveTargetIds(target, target.generation());
+  }
 
-    List<Long> memberIds =
-        switch (targetType) {
-          case ALL -> alarmMemberQueryPort.findAllUserIds();
-          case ACTIVE -> {
-            Part part =
-                target.targetPart().equals(AlarmTargetPart.ALL)
-                    ? null
-                    : target.targetPart().toPart();
-            yield alarmMemberQueryPort.findActiveUserIdsByGenerationAndPart(
-                target.generation(), part != null ? part : Part.ALL);
-          }
-          default -> throw new AlarmException(AlarmFailure.INVALID_ALARM_TARGET_TYPE);
-        };
-    return memberIds.stream().filter(Objects::nonNull).map(String::valueOf).toList();
+  /** 일반 알림으로 공식 공지 카테고리를 보내면 noticeId가 없는 공식 공지가 생겨 앱에서 열 수 없다. */
+  private static void rejectOfficialNoticeCategory(AlarmCategory category) {
+    if (AlarmCategory.OFFICIAL_NOTICE.equals(category)) {
+      throw new AlarmException(AlarmFailure.INVALID_OFFICIAL_NOTICE_CATEGORY);
+    }
   }
 
   private LocalDateTime parseDateTime(String date, String time) {

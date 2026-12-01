@@ -48,6 +48,10 @@ public class AlarmInstantSenderAdapter implements AlarmInstantSenderPort {
     } else if (AlarmLinkType.APP.equals(linkType)) {
       body.put("deepLink", alarm.content().linkPath());
     }
+    // 공식 공지일 때만 넣는다. push가 앱 서버 웹훅으로 그대로 전달한다.
+    if (alarm.isNoticeAlarm()) {
+      body.put("noticeId", alarm.noticeId());
+    }
     return body;
   }
 }
