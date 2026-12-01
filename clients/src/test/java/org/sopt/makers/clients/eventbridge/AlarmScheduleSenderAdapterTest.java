@@ -58,7 +58,7 @@ class AlarmScheduleSenderAdapterTest {
     String input = created.getValue().target().input();
     assertThat(created.getValue().name()).isEqualTo(PREVIOUS_NAME);
     assertThat(input).contains("\"noticeId\":7").contains("\"category\":\"OFFICIAL_NOTICE\"");
-    assertThat(input).contains("\"userIds\":null");
+    assertThat(input).doesNotContain("\"userIds\":[");
   }
 
   @Test
@@ -125,16 +125,38 @@ class AlarmScheduleSenderAdapterTest {
   }
 
   @Test
-  @DisplayName("옛 스케줄이 이미 없으면 새 스케줄을 남기고 성공한다")
-  void succeedsWhenPreviousIsGone() {
+  @DisplayName("옛 스케줄이 이미 없으면 다른 요청이 먼저 바꾼 것으로 보고 새 스케줄을 되돌린 뒤 실패한다")
+  void rollsBackWhenPreviousIsGone() {
     doThrow(ResourceNotFoundException.builder().message("gone").build())
         .when(schedulerClient)
-        .deleteSchedule(any(DeleteScheduleRequest.class));
+        .deleteSchedule(
+            argThat((DeleteScheduleRequest r) -> r != null && r.name().equals(PREVIOUS_NAME)));
 
-    adapter.reschedule(alarmAt(NEXT, AlarmTarget.all(37)), PREVIOUS);
-
-    verify(schedulerClient, never())
+    assertThatThrownBy(() -> adapter.reschedule(alarmAt(NEXT, AlarmTarget.all(37)), PREVIOUS))
+        .isInstanceOf(AlarmException.class);
+    verify(schedulerClient)
         .deleteSchedule(argThat((DeleteScheduleRequest r) -> r.name().equals(NEXT_NAME)));
+  }
+
+  @Test
+  @DisplayName("일반 알림 예약에는 noticeId 필드를 싣지 않는다")
+  void omitsNoticeIdForGeneralAlarm() {
+    adapter.send(
+        new Alarm(
+            21L,
+            AlarmStatus.SCHEDULED,
+            AlarmType.RESERVED,
+            AlarmTarget.partialForCsv(37, List.of("1")),
+            AlarmContent.withoutLink("제목", "본문", AlarmCategory.NOTICE),
+            PREVIOUS,
+            null,
+            null,
+            null));
+
+    ArgumentCaptor<CreateScheduleRequest> created =
+        ArgumentCaptor.forClass(CreateScheduleRequest.class);
+    verify(schedulerClient).createSchedule(created.capture());
+    assertThat(created.getValue().target().input()).doesNotContain("noticeId");
   }
 
   @Test

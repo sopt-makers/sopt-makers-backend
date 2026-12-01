@@ -66,17 +66,16 @@ public class AlarmScheduleSenderAdapter implements AlarmScheduleSenderPort {
     }
     try {
       schedulerClient.deleteSchedule(DeleteScheduleRequest.builder().name(previousName).build());
-    } catch (ResourceNotFoundException e) {
-      // 옛 예약이 이미 없다. 새 예약만 남으면 되므로 성공으로 본다.
-      log.warn("옛 예약이 이미 없습니다. schedule={}", previousName);
     } catch (RuntimeException e) {
-      log.error("옛 예약 삭제 실패, 새 예약을 되돌립니다. alarmId={}", alarm.id(), e);
+      // 옛 예약이 이미 없을 때(ResourceNotFoundException)도 실패로 본다. 호출하는 쪽은 발송 1분 전보다 이를 때만 부르므로,
+      // 이때 옛 예약이 없다면 다른 요청이 먼저 바꿨거나 DB와 예약이 어긋난 것이다. 새 예약을 남기면 두 번 발송될 수 있다.
+      log.error("옛 예약 삭제 실패, 새 예약을 되돌립니다. alarmId={}, schedule={}", alarm.id(), previousName, e);
       try {
         schedulerClient.deleteSchedule(DeleteScheduleRequest.builder().name(newName).build());
       } catch (RuntimeException rollbackException) {
         log.error("새 예약 되돌리기 실패. 중복 발송 위험이 있습니다. schedule={}", newName, rollbackException);
       }
-      throw new AlarmException(AlarmFailure.FAIL_DELETE_SCHEDULE_ALARM);
+      throw new AlarmException(AlarmFailure.FAIL_SCHEDULE_ALARM);
     }
   }
 
@@ -139,7 +138,7 @@ public class AlarmScheduleSenderAdapter implements AlarmScheduleSenderPort {
             .service(alarmProperty.headerService())
             .build();
 
-    // 전체 발송(sendAll)은 push가 토픽으로 보내 userIds를 쓰지 않는다. 즉시 발송처럼 빼서 입력 크기를 줄인다.
+    // 전체 발송(sendAll)은 push가 토픽으로 보내 userIds를 쓰지 않는다. null로 보내 입력 크기를 줄인다.
     boolean isSendAll = AlarmSendAction.SEND_ALL.equals(alarm.target().sendAction());
     boolean isAppLink = AlarmLinkType.APP.equals(alarm.content().linkType());
     boolean isWebLink = AlarmLinkType.WEB.equals(alarm.content().linkType());

@@ -14,6 +14,7 @@ import org.sopt.makers.domain.admin.alarm.AlarmStatus;
 import org.sopt.makers.domain.admin.alarm.AlarmTarget;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetPart;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
+import org.sopt.makers.domain.admin.alarm.AlarmType;
 import org.sopt.makers.domain.admin.alarm.exception.AlarmException;
 import org.sopt.makers.domain.admin.alarm.exception.AlarmFailure;
 import org.sopt.makers.domain.admin.alarm.port.AlarmInstantSenderPort;
@@ -91,9 +92,11 @@ public class AlarmService {
     if (alarm.isNoticeAlarm()) {
       throw new AlarmException(AlarmFailure.NOT_DELETABLE_NOTICE_ALARM);
     }
-    boolean wasScheduled = alarm.isScheduled();
+    // 상태값이 아니라 예약 발송인지로 판단한다. 상태값은 push 콜백이 바꾸는 값이고,
+    // 이미 실행돼 사라진 예약은 삭제 어댑터가 성공으로 처리한다.
+    boolean reserved = AlarmType.RESERVED.equals(alarm.type());
     alarmRepositoryPort.delete(alarm);
-    if (wasScheduled) {
+    if (reserved) {
       alarmScheduleDeleterPort.delete(alarmId, alarm.intendedAt());
     }
   }
@@ -110,9 +113,6 @@ public class AlarmService {
   }
 
   private List<String> extractTargetIds(AlarmTarget target) {
-    if (target.targetType() == null) {
-      throw new AlarmException(AlarmFailure.INVALID_ALARM_TARGET_TYPE);
-    }
     return alarmTargetResolver.resolveTargetIds(target, target.generation());
   }
 

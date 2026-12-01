@@ -75,10 +75,6 @@ public record Alarm(
         id, status, type, target, newContent, newIntendedAt, sendAt, createdAt, noticeId);
   }
 
-  public boolean isScheduled() {
-    return AlarmStatus.SCHEDULED.equals(status);
-  }
-
   public boolean isNoticeAlarm() {
     return Objects.nonNull(noticeId);
   }

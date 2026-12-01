@@ -1,0 +1,81 @@
+package org.sopt.makers.storage.db.admin.adapter;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.sopt.makers.domain.admin.alarm.Alarm;
+import org.sopt.makers.domain.admin.alarm.AlarmCategory;
+import org.sopt.makers.domain.admin.alarm.AlarmContent;
+import org.sopt.makers.domain.admin.alarm.AlarmTarget;
+import org.sopt.makers.storage.support.AdminJpaTestConfig;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ContextConfiguration;
+
+@DataJpaTest
+@ContextConfiguration(classes = AdminJpaTestConfig.class)
+@Import(AlarmRepositoryAdapter.class)
+class AlarmRepositoryAdapterTest {
+
+  private static final LocalDateTime AT = LocalDateTime.of(2030, 1, 1, 10, 0);
+  private static final AlarmContent NOTICE_PUSH =
+      AlarmContent.withoutLink("공지", "본문", AlarmCategory.OFFICIAL_NOTICE);
+
+  @Autowired private TestEntityManager entityManager;
+  @Autowired private AlarmRepositoryAdapter adapter;
+
+  @Test
+  @DisplayName("일반 알림 목록과 개수에서는 공지 발송을 뺀다")
+  void listExcludesNoticeAlarms() {
+    adapter.save(Alarm.scheduled(AlarmTarget.all(37), NOTICE_PUSH, AT).withNoticeId(7L));
+    Alarm general =
+        adapter.save(
+            Alarm.instant(
+                AlarmTarget.all(37), AlarmContent.withoutLink("일반", "본문", AlarmCategory.NOTICE)));
+    clear();
+
+    assertThat(adapter.findAllOrdered(null, null, 0, 20))
+        .extracting(Alarm::id)
+        .containsExactly(general.id());
+    assertThat(adapter.count(null, null)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("공지 ID로 발송 정보를 찾는다")
+  void findsByNoticeId() {
+    Alarm saved =
+        adapter.save(Alarm.scheduled(AlarmTarget.all(37), NOTICE_PUSH, AT).withNoticeId(7L));
+    clear();
+
+    assertThat(adapter.findByNoticeId(7L)).get().extracting(Alarm::id).isEqualTo(saved.id());
+    assertThat(adapter.findByNoticeId(8L)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("저장된 예약의 푸시 문구와 시각 변경을 반영하고, 공지 연결은 그대로 둔다")
+  void savesRescheduledAlarm() {
+    Alarm saved =
+        adapter.save(Alarm.scheduled(AlarmTarget.all(37), NOTICE_PUSH, AT).withNoticeId(7L));
+    clear();
+
+    adapter.save(
+        saved.reschedule(
+            AlarmContent.withoutLink("새 제목", "새 본문", AlarmCategory.OFFICIAL_NOTICE),
+            AT.plusHours(1)));
+    clear();
+
+    Alarm found = adapter.findByNoticeId(7L).orElseThrow();
+    assertThat(found.content().title()).isEqualTo("새 제목");
+    assertThat(found.intendedAt()).isEqualTo(AT.plusHours(1));
+    assertThat(found.noticeId()).isEqualTo(7L);
+  }
+
+  private void clear() {
+    entityManager.flush();
+    entityManager.clear();
+  }
+}

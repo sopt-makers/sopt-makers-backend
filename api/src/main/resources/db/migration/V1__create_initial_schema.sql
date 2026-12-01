@@ -191,14 +191,10 @@ CREATE TABLE alarms
     link_type   VARCHAR(10)  NOT NULL,
     intended_at TIMESTAMP,
     send_at     TIMESTAMP,
-    notice_id   BIGINT,
     created_at  TIMESTAMP    NOT NULL,
     updated_at  TIMESTAMP    NOT NULL,
     PRIMARY KEY (id)
 );
-
--- 공식 공지 하나에 발송 하나. 일반 알림은 notice_id가 NULL이다.
-CREATE UNIQUE INDEX uk_alarms_notice_id ON alarms (notice_id) WHERE notice_id IS NOT NULL;
 
 CREATE TABLE banners
 (

@@ -94,4 +94,49 @@ class AlarmServiceTest {
     verify(repository, never()).delete(noticeAlarm);
     verifyNoInteractions(scheduleDeleter);
   }
+
+  @Test
+  @DisplayName("예약 발송은 상태값이 COMPLETED여도 지울 때 예약을 함께 지운다")
+  void deletesScheduleOfReservedAlarmRegardlessOfStatus() {
+    LocalDateTime intendedAt = LocalDateTime.of(2030, 1, 1, 10, 0);
+    Alarm reserved =
+        new Alarm(
+            1L,
+            AlarmStatus.COMPLETED,
+            AlarmType.RESERVED,
+            AlarmTarget.all(37),
+            AlarmContent.withoutLink("제목", "본문", AlarmCategory.NOTICE),
+            intendedAt,
+            null,
+            null,
+            null);
+    when(repository.findById(1L)).thenReturn(Optional.of(reserved));
+
+    service.deleteAlarm(1L);
+
+    verify(repository).delete(reserved);
+    verify(scheduleDeleter).delete(1L, intendedAt);
+  }
+
+  @Test
+  @DisplayName("즉시 발송을 지울 때는 예약을 건드리지 않는다")
+  void deletesInstantAlarmWithoutSchedule() {
+    Alarm instant =
+        new Alarm(
+            2L,
+            AlarmStatus.COMPLETED,
+            AlarmType.INSTANT,
+            AlarmTarget.all(37),
+            AlarmContent.withoutLink("제목", "본문", AlarmCategory.NOTICE),
+            LocalDateTime.of(2030, 1, 1, 10, 0),
+            null,
+            null,
+            null);
+    when(repository.findById(2L)).thenReturn(Optional.of(instant));
+
+    service.deleteAlarm(2L);
+
+    verify(repository).delete(instant);
+    verifyNoInteractions(scheduleDeleter);
+  }
 }
