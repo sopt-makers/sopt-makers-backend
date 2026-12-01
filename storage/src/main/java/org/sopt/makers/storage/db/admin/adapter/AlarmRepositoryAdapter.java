@@ -49,6 +49,12 @@ public class AlarmRepositoryAdapter implements AlarmRepositoryPort {
   }
 
   @Override
+  @Transactional
+  public Optional<Alarm> findByNoticeIdForUpdate(long noticeId) {
+    return alarmJpaRepository.findByNoticeIdForUpdate(noticeId).map(AlarmEntity::toDomain);
+  }
+
+  @Override
   public List<Alarm> findAllOrdered(Integer generation, AlarmStatus status, int page, int size) {
     return alarmJpaRepository.findOrderByCreatedAt(generation, status, page, size).stream()
         .map(AlarmEntity::toDomain)
