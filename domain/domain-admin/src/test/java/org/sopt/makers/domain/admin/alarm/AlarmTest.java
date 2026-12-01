@@ -3,6 +3,7 @@ package org.sopt.makers.domain.admin.alarm;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -51,5 +52,16 @@ class AlarmTest {
 
     assertThat(alarm.isSent(NOW)).isFalse();
     assertThat(alarm.statusAt(NOW)).isEqualTo(AlarmStatus.FAILED);
+  }
+
+  @Test
+  @DisplayName("전체 발송은 누구나 받은 것으로 보고, 그 외에는 대상 목록으로 확인한다")
+  void includesUser() {
+    assertThat(AlarmTarget.all(36).includes(99L)).isTrue();
+
+    AlarmTarget csv = AlarmTarget.partialForCsv(36, List.of("1", "2"));
+    assertThat(csv.includes(2L)).isTrue();
+    assertThat(csv.includes(3L)).isFalse();
+    assertThat(AlarmTarget.partialForCsv(36, null).includes(1L)).isFalse();
   }
 }
