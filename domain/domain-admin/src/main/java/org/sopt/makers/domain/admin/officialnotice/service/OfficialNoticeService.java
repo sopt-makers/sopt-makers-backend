@@ -110,16 +110,16 @@ public class OfficialNoticeService {
                                 OfficialNoticeFailure.INVALID_NOTICE_SEND_TYPE)),
                 now)
             : null;
+    // 도메인 검증(링크·이미지 장수)을 S3를 부르는 이미지 검사보다 먼저 한다.
+    OfficialNotice created =
+        OfficialNotice.create(
+            command.title(),
+            command.content(),
+            command.linkType(),
+            command.link(),
+            command.imageUrls());
     noticeImageService.validate(command.imageUrls(), Set.of());
-
-    OfficialNotice notice =
-        noticeRepositoryPort.save(
-            OfficialNotice.create(
-                command.title(),
-                command.content(),
-                command.linkType(),
-                command.link(),
-                command.imageUrls()));
+    OfficialNotice notice = noticeRepositoryPort.save(created);
 
     AlarmTarget target = command.toTarget(currentGeneration);
     target = target.withTargetIds(alarmTargetResolver.resolveTargetIds(target, currentGeneration));
@@ -179,21 +179,19 @@ public class OfficialNoticeService {
             command.imageUrls(),
             now);
 
-    if (!alarm.isWaitingToSend(now)) {
-      if (scheduleChanged) {
-        throw new OfficialNoticeException(OfficialNoticeFailure.NOTICE_ALREADY_SENT);
-      }
-      noticeImageService.validate(command.imageUrls(), notice.imageUrls());
-      // 발송 후에는 공지 본문만 바꾼다. 이미 나간 푸시 문구(alarms)는 그대로 둔다.
-      noticeRepositoryPort.save(updated);
-      return;
+    boolean waitingToSend = alarm.isWaitingToSend(now);
+    if (!waitingToSend && scheduleChanged) {
+      throw new OfficialNoticeException(OfficialNoticeFailure.NOTICE_ALREADY_SENT);
     }
-
     LocalDateTime previousIntendedAt = alarm.intendedAt();
     LocalDateTime intendedAt =
         scheduleChanged ? requireSchedulable(requestedAt.get(), now) : previousIntendedAt;
     noticeImageService.validate(command.imageUrls(), notice.imageUrls());
     noticeRepositoryPort.save(updated);
+    if (!waitingToSend) {
+      // 발송 후에는 공지 본문만 바꾼다. 이미 나간 푸시 문구(alarms)는 그대로 둔다.
+      return;
+    }
     Alarm rescheduled =
         alarmRepositoryPort.save(alarm.reschedule(toPushContent(updated), intendedAt));
     alarmScheduleSenderPort.reschedule(rescheduled, previousIntendedAt);

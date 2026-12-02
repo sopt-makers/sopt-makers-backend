@@ -11,6 +11,7 @@ import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.storage.db.admin.entity.AlarmEntity;
 import org.sopt.makers.storage.db.admin.repository.AlarmJpaRepository;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
@@ -48,8 +49,9 @@ public class AlarmRepositoryAdapter implements AlarmRepositoryPort {
     return alarmJpaRepository.findByNoticeId(noticeId).map(AlarmEntity::toDomain);
   }
 
+  /** 잠금은 호출한 트랜잭션이 끝날 때 풀린다. 트랜잭션 밖에서 부르면 바로 풀리므로 막는다. */
   @Override
-  @Transactional
+  @Transactional(propagation = Propagation.MANDATORY)
   public Optional<Alarm> findByNoticeIdForUpdate(long noticeId) {
     return alarmJpaRepository.findByNoticeIdForUpdate(noticeId).map(AlarmEntity::toDomain);
   }

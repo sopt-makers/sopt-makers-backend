@@ -78,8 +78,14 @@ public record OfficialNotice(
     if (!AlarmLinkType.NONE.equals(linkType) && !hasLink) {
       throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_LINK);
     }
-    if (Objects.nonNull(imageUrls) && imageUrls.size() > MAX_IMAGE_COUNT) {
+    if (Objects.isNull(imageUrls)) {
+      return;
+    }
+    if (imageUrls.size() > MAX_IMAGE_COUNT) {
       throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_IMAGE_COUNT);
+    }
+    if (imageUrls.stream().anyMatch(Objects::isNull)) {
+      throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_IMAGE_URL);
     }
   }
 }

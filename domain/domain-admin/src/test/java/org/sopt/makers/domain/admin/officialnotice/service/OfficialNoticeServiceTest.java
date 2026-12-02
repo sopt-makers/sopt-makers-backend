@@ -357,11 +357,76 @@ class OfficialNoticeServiceTest {
         title, "새 본문", AlarmLinkType.NONE, null, List.of("new.png"), postDate, postTime);
   }
 
+  private static UpdateNoticeCommand updateWithImages(List<String> imageUrls) {
+    return new UpdateNoticeCommand("새 제목", "새 본문", AlarmLinkType.NONE, null, imageUrls, null, null);
+  }
+
+  private static CreateNoticeCommand createWithImages(List<String> imageUrls) {
+    return new CreateNoticeCommand(
+        AlarmType.INSTANT,
+        "제목",
+        "본문",
+        AlarmTargetType.ALL,
+        null,
+        null,
+        null,
+        AlarmLinkType.NONE,
+        null,
+        imageUrls,
+        null,
+        null);
+  }
+
   private static void assertFailure(Runnable action, OfficialNoticeFailure failure) {
     assertThatThrownBy(action::run)
         .isInstanceOf(OfficialNoticeException.class)
         .extracting("error")
         .isEqualTo(failure);
+  }
+
+  @Test
+  @DisplayName("이미지가 6장을 넘거나 null이 섞이면 S3를 부르기 전에 400으로 거절한다(작성·수정 모두)")
+  void rejectsInvalidImagesBeforeS3() {
+    givenNoticeAndAlarm(reserved(NOW.plusHours(1)));
+    List<String> sevenImages = java.util.Collections.nCopies(7, "new.png");
+    List<String> withNull = java.util.Arrays.asList("new.png", null);
+
+    assertFailure(
+        () -> service.updateNotice(NOTICE_ID, updateWithImages(sevenImages)),
+        OfficialNoticeFailure.INVALID_NOTICE_IMAGE_COUNT);
+    assertFailure(
+        () -> service.updateNotice(NOTICE_ID, updateWithImages(withNull)),
+        OfficialNoticeFailure.INVALID_NOTICE_IMAGE_URL);
+    assertFailure(
+        () -> service.createNotice(createWithImages(sevenImages)),
+        OfficialNoticeFailure.INVALID_NOTICE_IMAGE_COUNT);
+    assertFailure(
+        () -> service.createNotice(createWithImages(withNull)),
+        OfficialNoticeFailure.INVALID_NOTICE_IMAGE_URL);
+    verifyNoInteractions(imageService);
+  }
+
+  @Test
+  @DisplayName("작성할 때 링크 검증은 S3를 부르는 이미지 검사보다 먼저다")
+  void validatesLinkBeforeImagesOnCreate() {
+    CreateNoticeCommand webWithoutLink =
+        new CreateNoticeCommand(
+            AlarmType.INSTANT,
+            "제목",
+            "본문",
+            AlarmTargetType.ALL,
+            null,
+            null,
+            null,
+            AlarmLinkType.WEB,
+            null,
+            List.of("new.png"),
+            null,
+            null);
+
+    assertFailure(
+        () -> service.createNotice(webWithoutLink), OfficialNoticeFailure.INVALID_NOTICE_LINK);
+    verifyNoInteractions(imageService, noticePort);
   }
 
   @Test

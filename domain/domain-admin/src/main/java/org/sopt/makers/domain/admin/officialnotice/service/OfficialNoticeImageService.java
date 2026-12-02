@@ -42,7 +42,8 @@ public class OfficialNoticeImageService {
   }
 
   /**
-   * 공지에 붙일 이미지 주소를 검사한다. 같은 주소를 두 번 넣으면 거절한다.
+   * 공지에 붙일 이미지 주소를 검사한다. 같은 주소를 두 번 넣으면 거절한다. 장수와 null 원소는 {@link OfficialNotice}가 먼저 검사한다(S3를 부르기
+   * 전에).
    *
    * <p>이미 공지에 붙어 있던 주소는 다시 검사하지 않는다. 레거시에서 옮겨 온 공지는 레거시 버킷 주소를 그대로 쓰기 때문이다. 새로 붙이는 주소는 발급
    * 형식(notice-images/&lt;uuid&gt;.&lt;확장자&gt;)이어야 하고, 실제로 올라가 있어야 하며, 1MB 이하여야 한다.
@@ -51,12 +52,7 @@ public class OfficialNoticeImageService {
     if (Objects.isNull(imageUrls) || imageUrls.isEmpty()) {
       return;
     }
-    // 장수는 S3를 부르기 전에 본다.
-    if (imageUrls.size() > OfficialNotice.MAX_IMAGE_COUNT) {
-      throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_IMAGE_COUNT);
-    }
-    if (imageUrls.stream().anyMatch(Objects::isNull)
-        || new HashSet<>(imageUrls).size() != imageUrls.size()) {
+    if (new HashSet<>(imageUrls).size() != imageUrls.size()) {
       throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_IMAGE_URL);
     }
     Pattern issuedUrl =
