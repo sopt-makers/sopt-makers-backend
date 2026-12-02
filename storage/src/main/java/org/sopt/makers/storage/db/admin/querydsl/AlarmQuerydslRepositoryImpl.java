@@ -22,7 +22,7 @@ public class AlarmQuerydslRepositoryImpl implements AlarmQuerydslRepository {
       Integer generation, AlarmStatus status, int page, int size) {
     return queryFactory
         .selectFrom(alarmEntity)
-        .where(generationEq(generation), statusEq(status))
+        .where(alarmEntity.noticeId.isNull(), generationEq(generation), statusEq(status))
         .orderBy(alarmEntity.createdAt.desc())
         .offset((long) page * size)
         .limit(size)
@@ -35,7 +35,7 @@ public class AlarmQuerydslRepositoryImpl implements AlarmQuerydslRepository {
         queryFactory
             .select(alarmEntity.count())
             .from(alarmEntity)
-            .where(generationEq(generation), statusEq(status))
+            .where(alarmEntity.noticeId.isNull(), generationEq(generation), statusEq(status))
             .fetchFirst();
     return result == null ? 0 : Math.toIntExact(result);
   }

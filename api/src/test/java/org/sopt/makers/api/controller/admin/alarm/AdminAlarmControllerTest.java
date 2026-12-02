@@ -141,7 +141,8 @@ class AdminAlarmControllerTest {
                 AlarmContent.withoutLink("공지", "내용", AlarmCategory.NOTICE),
                 time,
                 time,
-                time));
+                time,
+                null));
     mvc.perform(get(BASE + "/1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.title").value("공지"))

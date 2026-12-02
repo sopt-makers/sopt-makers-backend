@@ -1,0 +1,55 @@
+package org.sopt.makers.domain.admin.alarm;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class AlarmTest {
+
+  private static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 1, 10, 0);
+  private static final AlarmContent CONTENT =
+      AlarmContent.withoutLink("제목", "본문", AlarmCategory.OFFICIAL_NOTICE);
+
+  @Test
+  @DisplayName("예약 시각 전의 예약은 상태값과 관계없이 발송 전이다")
+  void reservedBeforeIntendedAtIsWaiting() {
+    Alarm alarm =
+        Alarm.scheduled(AlarmTarget.all(36), CONTENT, NOW.plusMinutes(5))
+            .complete(NOW); // 상태 콜백이 잘못 와도
+
+    assertThat(alarm.isWaitingToSend(NOW)).isTrue();
+    assertThat(alarm.isSent(NOW)).isFalse();
+    assertThat(alarm.statusAt(NOW)).isEqualTo(AlarmStatus.SCHEDULED);
+  }
+
+  @Test
+  @DisplayName("예약 시각이 지난 예약은 상태 콜백이 없어도 발송된 것으로 본다")
+  void reservedAfterIntendedAtIsSent() {
+    Alarm alarm = Alarm.scheduled(AlarmTarget.all(36), CONTENT, NOW.minusMinutes(1));
+
+    assertThat(alarm.isWaitingToSend(NOW)).isFalse();
+    assertThat(alarm.isSent(NOW)).isTrue();
+    assertThat(alarm.statusAt(NOW)).isEqualTo(AlarmStatus.COMPLETED);
+  }
+
+  @Test
+  @DisplayName("실패로 기록된 알림은 발송된 것으로 보지 않는다")
+  void failedIsNotSent() {
+    Alarm alarm =
+        new Alarm(
+            1L,
+            AlarmStatus.FAILED,
+            AlarmType.INSTANT,
+            AlarmTarget.all(36),
+            CONTENT,
+            NOW.minusHours(1),
+            null,
+            null,
+            7L);
+
+    assertThat(alarm.isSent(NOW)).isFalse();
+    assertThat(alarm.statusAt(NOW)).isEqualTo(AlarmStatus.FAILED);
+  }
+}

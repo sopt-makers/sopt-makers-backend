@@ -1,5 +1,6 @@
 package org.sopt.makers.clients.eventbridge.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import lombok.Builder;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
@@ -11,4 +12,5 @@ public record AlarmScheduleEventBridgeBody(
     String content,
     AlarmCategory category,
     String deepLink,
-    String webLink) {}
+    String webLink,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Long noticeId) {}

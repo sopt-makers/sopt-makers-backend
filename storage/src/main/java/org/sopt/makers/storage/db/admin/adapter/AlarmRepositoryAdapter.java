@@ -29,17 +29,23 @@ public class AlarmRepositoryAdapter implements AlarmRepositoryPort {
                 .findById(alarm.id())
                 .map(
                     e -> {
-                      e.updateStatus(alarm.status(), alarm.sendAt());
+                      e.apply(alarm);
                       return e;
                     })
                 .orElseThrow(() -> new AlarmException(AlarmFailure.NOT_FOUND_ALARM))
             : AlarmEntity.from(alarm);
-    return alarmJpaRepository.save(entity).toDomain();
+    // 공지 발송은 저장 직후 외부 호출(push, EventBridge)을 한다. 그 전에 DB에 반영해 둔다.
+    return alarmJpaRepository.saveAndFlush(entity).toDomain();
   }
 
   @Override
   public Optional<Alarm> findById(long id) {
     return alarmJpaRepository.findById(id).map(AlarmEntity::toDomain);
+  }
+
+  @Override
+  public Optional<Alarm> findByNoticeId(long noticeId) {
+    return alarmJpaRepository.findByNoticeId(noticeId).map(AlarmEntity::toDomain);
   }
 
   @Override
@@ -58,5 +64,6 @@ public class AlarmRepositoryAdapter implements AlarmRepositoryPort {
   @Transactional
   public void delete(Alarm alarm) {
     alarmJpaRepository.findById(alarm.id()).ifPresent(alarmJpaRepository::delete);
+    alarmJpaRepository.flush();
   }
 }
