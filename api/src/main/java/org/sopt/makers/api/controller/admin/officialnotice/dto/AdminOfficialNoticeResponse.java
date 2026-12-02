@@ -127,7 +127,7 @@ public sealed interface AdminOfficialNoticeResponse
   }
 
   /**
-   * @param displayOrder 1부터. DB의 notice_images.display_order와 같은 값이다
+   * @param displayOrder 1부터. DB의 official_notice_images.display_order와 같은 값이다
    */
   record NoticeImage(String url, int displayOrder) {
 

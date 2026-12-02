@@ -65,6 +65,21 @@ class OfficialNoticeImageServiceTest {
   }
 
   @Test
+  @DisplayName("6장을 넘으면 S3를 부르지 않고 거절한다")
+  void rejectsTooManyImagesBeforeS3() {
+    List<String> sevenUrls =
+        java.util.stream.IntStream.range(0, 7)
+            .mapToObj(i -> PREFIX + "0f8fad5b-d9cb-469f-a165-70867728950" + i + ".png")
+            .toList();
+
+    assertThatThrownBy(() -> service.validate(sevenUrls, Set.of()))
+        .isInstanceOf(OfficialNoticeException.class)
+        .extracting("error")
+        .isEqualTo(OfficialNoticeFailure.INVALID_NOTICE_IMAGE_COUNT);
+    verify(storage, never()).findSize(anyString());
+  }
+
+  @Test
   @DisplayName("같은 주소를 두 번 넣으면 거절한다")
   void rejectsDuplicates() {
     assertThatThrownBy(() -> service.validate(List.of(PNG, PNG), Set.of()))

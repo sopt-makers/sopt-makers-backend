@@ -37,8 +37,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 임원진 공식 공지. 공지(본문·이미지)와 발송(alarms)을 함께 다룬다. 레거시 operation의 공지 API와 같은 동작이다.
  *
- * <p>외부 호출(push, EventBridge)은 기존 알림과 같이 트랜잭션 안에서 하고, 실패하면 DB 변경을 롤백한다. 외부 호출 전에 DB 변경을 먼저 반영해, 외부
- * 호출 뒤에는 커밋만 남게 한다.
+ * <p>외부 호출(push, EventBridge)은 기존 알림과 같이 트랜잭션 안에서 하고, 호출이 실패하면 DB 변경을 롤백한다. 외부 호출 전에 DB 변경을 먼저
+ * 반영한다(즉시 발송은 push 뒤에 발송 완료 기록을 한 번 더 저장한다). 외부 호출이 성공한 뒤 커밋이 실패하거나, 실패로 보인 호출이 실제로는 처리된 경우에는 DB와
+ * 외부 상태가 어긋날 수 있다. 커밋된 작업만 재시도하는 방식(아웃박스)은 이 서비스 범위 밖이다.
+ *
+ * <p>검증은 싼 것부터 한다. S3를 부르는 이미지 검사는 마지막에 한다.
  */
 @Service
 @Transactional(readOnly = true)
@@ -95,7 +98,6 @@ public class OfficialNoticeService {
   /** 공지를 만들고 즉시 발송하거나 예약한다. 반환값은 공지 ID다. */
   @Transactional
   public long createNotice(CreateNoticeCommand command) {
-    noticeImageService.validate(command.imageUrls(), Set.of());
     validateTarget(command);
     LocalDateTime now = LocalDateTime.now(clock);
     LocalDateTime intendedAt =
@@ -108,6 +110,7 @@ public class OfficialNoticeService {
                                 OfficialNoticeFailure.INVALID_NOTICE_SEND_TYPE)),
                 now)
             : null;
+    noticeImageService.validate(command.imageUrls(), Set.of());
 
     OfficialNotice notice =
         noticeRepositoryPort.save(
@@ -128,7 +131,7 @@ public class OfficialNoticeService {
               Alarm.scheduled(target, pushContent, intendedAt).withNoticeId(notice.id()));
       alarmScheduleSenderPort.send(alarm);
     } else {
-      // 저장을 먼저 한다. push가 noticeId를 가지고 나가야 앱 알림함이 공지를 가리킬 수 있다.
+      // 발송 정보를 먼저 저장한다. 저장이 실패하면 푸시가 나가지 않는다.
       Alarm alarm =
           alarmRepositoryPort.save(Alarm.instant(target, pushContent).withNoticeId(notice.id()));
       alarmInstantSenderPort.send(alarm);
@@ -158,7 +161,6 @@ public class OfficialNoticeService {
     // 발송 정보를 먼저 잠근다. 같은 공지를 동시에 바꾸는 요청은 여기서 차례를 기다린다.
     Alarm alarm = findAlarmForUpdate(noticeId);
     OfficialNotice notice = findNotice(noticeId);
-    noticeImageService.validate(command.imageUrls(), notice.imageUrls());
     LocalDateTime now = LocalDateTime.now(clock);
     rejectIfSendingSoon(alarm, now);
     // 수정 폼이 기존 일시를 그대로 보내도 변경으로 보지 않는다. 즉시 발송은 intendedAt에 초가 있어 분 단위로 비교한다.
@@ -181,6 +183,7 @@ public class OfficialNoticeService {
       if (scheduleChanged) {
         throw new OfficialNoticeException(OfficialNoticeFailure.NOTICE_ALREADY_SENT);
       }
+      noticeImageService.validate(command.imageUrls(), notice.imageUrls());
       // 발송 후에는 공지 본문만 바꾼다. 이미 나간 푸시 문구(alarms)는 그대로 둔다.
       noticeRepositoryPort.save(updated);
       return;
@@ -189,6 +192,7 @@ public class OfficialNoticeService {
     LocalDateTime previousIntendedAt = alarm.intendedAt();
     LocalDateTime intendedAt =
         scheduleChanged ? requireSchedulable(requestedAt.get(), now) : previousIntendedAt;
+    noticeImageService.validate(command.imageUrls(), notice.imageUrls());
     noticeRepositoryPort.save(updated);
     Alarm rescheduled =
         alarmRepositoryPort.save(alarm.reschedule(toPushContent(updated), intendedAt));

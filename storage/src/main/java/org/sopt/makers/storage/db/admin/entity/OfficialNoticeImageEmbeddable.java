@@ -8,7 +8,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 공지 이미지. 공지에 딸린 값이라 별도 ID 없이 notice_images(notice_id, display_order)에 저장한다. */
+/** 공지 이미지. 공지에 딸린 값이라 별도 ID 없이 official_notice_images(notice_id, display_order)에 저장한다. */
 @Getter
 @Embeddable
 @EqualsAndHashCode

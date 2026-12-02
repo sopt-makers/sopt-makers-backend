@@ -37,7 +37,7 @@ public class OfficialNoticeRepositoryAdapter implements OfficialNoticeRepository
                     })
                 .orElseThrow(
                     () -> new OfficialNoticeException(OfficialNoticeFailure.NOT_FOUND_NOTICE));
-    // notice_images(@ElementCollection)는 flush 때 들어간다. 외부 호출 전에 반영해 둔다.
+    // official_notice_images(@ElementCollection)는 flush 때 들어간다. 외부 호출 전에 반영해 둔다.
     return noticeJpaRepository.saveAndFlush(entity).toDomain();
   }
 

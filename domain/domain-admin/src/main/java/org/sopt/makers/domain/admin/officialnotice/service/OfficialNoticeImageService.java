@@ -9,6 +9,7 @@ import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
 import org.sopt.makers.domain.admin.officialnotice.port.OfficialNoticeImageStoragePort;
@@ -49,6 +50,10 @@ public class OfficialNoticeImageService {
   public void validate(List<String> imageUrls, Collection<String> attachedImageUrls) {
     if (Objects.isNull(imageUrls) || imageUrls.isEmpty()) {
       return;
+    }
+    // 장수는 S3를 부르기 전에 본다.
+    if (imageUrls.size() > OfficialNotice.MAX_IMAGE_COUNT) {
+      throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_IMAGE_COUNT);
     }
     if (imageUrls.stream().anyMatch(Objects::isNull)
         || new HashSet<>(imageUrls).size() != imageUrls.size()) {

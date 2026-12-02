@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.ListIndexBase;
 import org.sopt.makers.domain.admin.alarm.AlarmLinkType;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
@@ -58,8 +59,13 @@ public class OfficialNoticeEntity {
   @Column(name = "link_path", columnDefinition = "TEXT")
   private String linkPath;
 
-  /** 보여줄 순서대로. display_order는 1부터 저장한다(레거시·이관도 같은 기준). */
+  /**
+   * 보여줄 순서대로. display_order는 1부터 저장한다(레거시·이관도 같은 기준).
+   *
+   * <p>목록 조회는 공지 여러 건의 이미지를 IN 쿼리 한 번으로 읽는다(공지마다 한 번씩 읽지 않게).
+   */
   @ElementCollection
+  @BatchSize(size = 100)
   @CollectionTable(name = "official_notice_images", joinColumns = @JoinColumn(name = "notice_id"))
   @OrderColumn(name = "display_order", nullable = false)
   @ListIndexBase(1)

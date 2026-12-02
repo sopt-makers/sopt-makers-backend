@@ -48,6 +48,7 @@ public sealed interface AdminOfficialNoticeRequest
           AlarmLinkType linkType,
       @Schema(description = "링크 주소. linkType이 WEB/APP이면 필수") String link,
       @Schema(description = "이미지 URL 목록(최대 6장, 순서대로 표시). 업로드 URL 발급 응답의 imageUrl을 넣는다")
+          @Size(max = 6)
           List<String> imageUrls,
       @Schema(description = "예약 발송 날짜(yyyy-MM-dd). RESERVED이면 필수", example = "2026-12-01")
           String postDate,
@@ -81,7 +82,8 @@ public sealed interface AdminOfficialNoticeRequest
       @NotBlank String content,
       @NotNull AlarmLinkType linkType,
       String link,
-      @Schema(description = "최종 이미지 URL 목록(최대 6장). 빠진 이미지는 공지에서 빠진다") List<String> imageUrls,
+      @Schema(description = "최종 이미지 URL 목록(최대 6장). 빠진 이미지는 공지에서 빠진다") @Size(max = 6)
+          List<String> imageUrls,
       @Schema(description = "예약 발송 날짜(yyyy-MM-dd). 발송 전 공지의 일시를 바꿀 때만 보낸다") String postDate,
       @Schema(description = "예약 발송 시각(HH:mm). 발송 전 공지의 일시를 바꿀 때만 보낸다") String postTime)
       implements AdminOfficialNoticeRequest {

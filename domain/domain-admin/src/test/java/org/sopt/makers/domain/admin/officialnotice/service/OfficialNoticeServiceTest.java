@@ -175,7 +175,8 @@ class OfficialNoticeServiceTest {
             service.createNotice(
                 create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-02", null)),
         OfficialNoticeFailure.INVALID_NOTICE_SEND_TYPE);
-    verifyNoInteractions(noticePort, scheduleSender);
+    // 일시 검증은 S3를 부르는 이미지 검사보다 먼저다
+    verifyNoInteractions(noticePort, scheduleSender, imageService);
   }
 
   @Test
@@ -254,6 +255,8 @@ class OfficialNoticeServiceTest {
         () -> service.updateNotice(NOTICE_ID, update("새 제목", null, null)),
         OfficialNoticeFailure.NOTICE_SENDING_SOON);
     assertFailure(() -> service.deleteNotice(NOTICE_ID), OfficialNoticeFailure.NOTICE_SENDING_SOON);
+    // 잠금을 쥔 채로 S3를 부르지 않는다
+    verifyNoInteractions(imageService);
   }
 
   @Test
