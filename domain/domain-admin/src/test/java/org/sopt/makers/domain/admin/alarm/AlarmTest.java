@@ -63,5 +63,11 @@ class AlarmTest {
     assertThat(csv.includes(2L)).isTrue();
     assertThat(csv.includes(3L)).isFalse();
     assertThat(AlarmTarget.partialForCsv(36, null).includes(1L)).isFalse();
+
+    // 레거시는 targetType이 ALL이면 모두 허용하지만, 여기서는 sendAll일 때만 허용한다.
+    // 공식 공지는 ALL에 파트를 붙일 수 없어 결과가 같다.
+    AlarmTarget partForAll = AlarmTarget.partialForAll(36, AlarmTargetPart.SERVER, List.of("1"));
+    assertThat(partForAll.includes(1L)).isTrue();
+    assertThat(partForAll.includes(2L)).isFalse();
   }
 }

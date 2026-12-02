@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.core.code.FailureCode;
 
-/** 메시지는 어드민 화면에 그대로 보여 준다. 레거시 operation과 같은 문구다. */
+/** 메시지는 어드민 화면과 앱 응답에 그대로 나간다. 레거시 operation과 같은 문구다. */
 @Getter
 @RequiredArgsConstructor(access = PRIVATE)
 public enum OfficialNoticeFailure implements FailureCode {

@@ -1,5 +1,6 @@
 package org.sopt.makers.api.controller.app.officialnotice;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -40,18 +41,23 @@ class AppOfficialNoticeControllerTest {
                 List.of("a.png", "b.png"),
                 null,
                 TIME,
-                TIME));
+                TIME.plusHours(1)));
 
     mvc.perform(get("/api/v1/app/notices/7"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.success").value(true))
         .andExpect(jsonPath("$.data.id").value(7))
         .andExpect(jsonPath("$.data.title").value("제목"))
+        .andExpect(jsonPath("$.data.content").value("본문"))
         .andExpect(jsonPath("$.data.linkType").value("NONE"))
-        .andExpect(jsonPath("$.data.link").isEmpty())
+        .andExpect(jsonPath("$.data.link").value(nullValue()))
+        .andExpect(jsonPath("$.data.images.length()").value(2))
         .andExpect(jsonPath("$.data.images[0].url").value("a.png"))
         .andExpect(jsonPath("$.data.images[0].displayOrder").value(1))
-        .andExpect(jsonPath("$.data.createdAt").value("2030-01-01T10:00:00"));
+        .andExpect(jsonPath("$.data.images[1].url").value("b.png"))
+        .andExpect(jsonPath("$.data.images[1].displayOrder").value(2))
+        .andExpect(jsonPath("$.data.createdAt").value("2030-01-01T10:00:00"))
+        .andExpect(jsonPath("$.data.updatedAt").value("2030-01-01T11:00:00"));
   }
 
   @Test

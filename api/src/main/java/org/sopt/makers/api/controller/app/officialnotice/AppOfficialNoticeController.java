@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/app/notices")
 public class AppOfficialNoticeController implements AppOfficialNoticeApi {
 
-  private final AppOfficialNoticeService appNoticeService;
+  private final AppOfficialNoticeService appOfficialNoticeService;
 
   @Override
   @GetMapping("/{noticeId}")
@@ -28,6 +28,7 @@ public class AppOfficialNoticeController implements AppOfficialNoticeApi {
       @CurrentUserId Long userId, @PathVariable long noticeId) {
     return ResponseFactory.typedSuccess(
         SUCCESS_GET_NOTICE,
-        AppOfficialNoticeResponse.from(appNoticeService.getReceivedNotice(userId, noticeId)));
+        AppOfficialNoticeResponse.from(
+            appOfficialNoticeService.getReceivedNotice(userId, noticeId)));
   }
 }

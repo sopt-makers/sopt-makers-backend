@@ -24,12 +24,16 @@ import org.sopt.makers.api.common.security.jwt.JwtAccessTokenService;
 import org.sopt.makers.api.controller.app.attendance.AppAttendanceController;
 import org.sopt.makers.api.controller.app.lecture.AppLectureController;
 import org.sopt.makers.api.controller.app.member.AppMemberController;
+import org.sopt.makers.api.controller.app.officialnotice.AppOfficialNoticeController;
 import org.sopt.makers.api.controller.app.schedule.AppScheduleController;
 import org.sopt.makers.core.type.Part;
+import org.sopt.makers.domain.admin.alarm.AlarmLinkType;
 import org.sopt.makers.domain.admin.app.*;
 import org.sopt.makers.domain.admin.app.service.*;
 import org.sopt.makers.domain.admin.attendance.service.AttendanceService;
 import org.sopt.makers.domain.admin.member.Member;
+import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
+import org.sopt.makers.domain.admin.officialnotice.service.AppOfficialNoticeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -60,12 +64,13 @@ class AppOperationSecurityTest {
   @Autowired private AppMemberService members;
   @Autowired private AttendanceService attendances;
   @Autowired private AppScheduleService schedules;
+  @Autowired private AppOfficialNoticeService notices;
   @Autowired private JwtAccessTokenService tokenService;
   private MockMvc mvc;
 
   @BeforeEach
   void setUp() {
-    reset(lectures, members, attendances, schedules, tokenService);
+    reset(lectures, members, attendances, schedules, notices, tokenService);
     when(lectures.getTodayLecture(2L)).thenReturn(AppLectureResult.empty());
     when(lectures.getCurrentLectureRound(1L)).thenReturn(new AppSubLecture(2L, 1, null));
     when(members.getMemberTotalAttendance(2L))
@@ -75,6 +80,10 @@ class AppOperationSecurityTest {
     when(members.getMemberScore(2L)).thenReturn(2f);
     when(attendances.attend(2L, 2L, "1234")).thenReturn(2L);
     when(schedules.getSchedules(any(), any())).thenReturn(Map.of());
+    when(notices.getReceivedNotice(2L, 1L))
+        .thenReturn(
+            new OfficialNotice(
+                1L, "제목", "본문", AlarmLinkType.NONE, null, List.of(), null, null, null));
     when(tokenService.parse("Bearer admin"))
         .thenAnswer(
             invocation ->
@@ -108,7 +117,7 @@ class AppOperationSecurityTest {
   @DisplayName("앱용 API는 JWT 없이 호출할 수 없다")
   void requiresJwt(HttpMethod method, String path) throws Exception {
     mvc.perform(request(method, path)).andExpect(status().isUnauthorized());
-    verifyNoInteractions(lectures, members, attendances, schedules);
+    verifyNoInteractions(lectures, members, attendances, schedules, notices);
   }
 
   private static Stream<Arguments> appRoutes() {
@@ -118,7 +127,8 @@ class AppOperationSecurityTest {
         Arguments.of(HttpMethod.POST, BASE + "/attendances/attend"),
         Arguments.of(HttpMethod.GET, BASE + "/members/attendances"),
         Arguments.of(HttpMethod.GET, BASE + "/members/score"),
-        Arguments.of(HttpMethod.GET, BASE + "/schedules"));
+        Arguments.of(HttpMethod.GET, BASE + "/schedules"),
+        Arguments.of(HttpMethod.GET, BASE + "/notices/1"));
   }
 
   @Configuration
@@ -130,6 +140,7 @@ class AppOperationSecurityTest {
     AppAttendanceController.class,
     AppMemberController.class,
     AppScheduleController.class,
+    AppOfficialNoticeController.class,
     GlobalExceptionHandler.class,
     JwtAuthenticationFilter.class,
     ApiKeyAuthenticationFilter.class,
@@ -159,6 +170,11 @@ class AppOperationSecurityTest {
     @Bean
     AppScheduleService schedules() {
       return mock(AppScheduleService.class);
+    }
+
+    @Bean
+    AppOfficialNoticeService notices() {
+      return mock(AppOfficialNoticeService.class);
     }
 
     @Bean

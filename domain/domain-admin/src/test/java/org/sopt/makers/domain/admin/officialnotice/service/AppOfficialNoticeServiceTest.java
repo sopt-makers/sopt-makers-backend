@@ -22,6 +22,7 @@ import org.sopt.makers.domain.admin.alarm.AlarmType;
 import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
+import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
 import org.sopt.makers.domain.admin.officialnotice.port.OfficialNoticeRepositoryPort;
 
 class AppOfficialNoticeServiceTest {
@@ -29,6 +30,7 @@ class AppOfficialNoticeServiceTest {
   private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
   private static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 1, 10, 0);
   private static final long NOTICE_ID = 7L;
+  private static final AlarmTarget CSV_USER_1 = AlarmTarget.partialForCsv(37, List.of("1"));
   private static final OfficialNotice NOTICE =
       new OfficialNotice(
           NOTICE_ID, "제목", "본문", AlarmLinkType.NONE, null, List.of(), null, NOW, NOW);
@@ -42,7 +44,15 @@ class AppOfficialNoticeServiceTest {
   @Test
   @DisplayName("발송 대상이면 공지를 돌려준다")
   void returnsReceivedNotice() {
-    given(AlarmTarget.partialForCsv(37, List.of("1")), NOW.minusMinutes(1));
+    stubSentAlarm(CSV_USER_1, AlarmStatus.SCHEDULED, NOW.minusMinutes(1));
+
+    assertThat(service.getReceivedNotice(1L, NOTICE_ID)).isEqualTo(NOTICE);
+  }
+
+  @Test
+  @DisplayName("예약 시각과 같은 순간부터 볼 수 있다")
+  void returnsNoticeAtIntendedTime() {
+    stubSentAlarm(CSV_USER_1, AlarmStatus.SCHEDULED, NOW);
 
     assertThat(service.getReceivedNotice(1L, NOTICE_ID)).isEqualTo(NOTICE);
   }
@@ -50,32 +60,68 @@ class AppOfficialNoticeServiceTest {
   @Test
   @DisplayName("전체 발송이면 대상 목록과 관계없이 볼 수 있다")
   void allowsEveryoneForSendAll() {
-    given(AlarmTarget.all(37), NOW.minusMinutes(1));
+    stubSentAlarm(AlarmTarget.all(37), AlarmStatus.SCHEDULED, NOW.minusMinutes(1));
 
     assertThat(service.getReceivedNotice(999L, NOTICE_ID)).isEqualTo(NOTICE);
   }
 
   @Test
-  @DisplayName("대상이 아니거나, 발송 전이거나, 없는 공지는 모두 같은 404다")
-  void hidesNotReceivedNotice() {
-    given(AlarmTarget.partialForCsv(37, List.of("1")), NOW.minusMinutes(1));
+  @DisplayName("발송 대상이 아니면 404다")
+  void hidesFromNonTarget() {
+    stubSentAlarm(CSV_USER_1, AlarmStatus.SCHEDULED, NOW.minusMinutes(1));
+
     assertNotFound(2L);
+  }
 
-    given(AlarmTarget.partialForCsv(37, List.of("1")), NOW.plusMinutes(10));
-    assertNotFound(1L);
+  @Test
+  @DisplayName("예약 시각 전이면 404다")
+  void hidesBeforeIntendedTime() {
+    stubSentAlarm(CSV_USER_1, AlarmStatus.SCHEDULED, NOW.plusMinutes(10));
 
-    when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.empty());
     assertNotFound(1L);
   }
 
-  private void given(AlarmTarget target, LocalDateTime intendedAt) {
+  @Test
+  @DisplayName("상태가 먼저 완료로 바뀌어도 예약 시각 전이면 404다")
+  void hidesBeforeIntendedTimeEvenIfCompleted() {
+    stubSentAlarm(CSV_USER_1, AlarmStatus.COMPLETED, NOW.plusMinutes(10));
+
+    assertNotFound(1L);
+  }
+
+  @Test
+  @DisplayName("발송 실패로 기록된 공지는 404다")
+  void hidesFailedAlarm() {
+    stubSentAlarm(CSV_USER_1, AlarmStatus.FAILED, NOW.minusMinutes(1));
+
+    assertNotFound(1L);
+  }
+
+  @Test
+  @DisplayName("발송 정보가 없으면 404다")
+  void hidesWithoutAlarm() {
+    when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.of(NOTICE));
+    when(alarmPort.findByNoticeId(NOTICE_ID)).thenReturn(Optional.empty());
+
+    assertNotFound(1L);
+  }
+
+  @Test
+  @DisplayName("없거나 삭제된 공지는 404다")
+  void hidesMissingNotice() {
+    when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.empty());
+
+    assertNotFound(1L);
+  }
+
+  private void stubSentAlarm(AlarmTarget target, AlarmStatus status, LocalDateTime intendedAt) {
     when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.of(NOTICE));
     when(alarmPort.findByNoticeId(NOTICE_ID))
         .thenReturn(
             Optional.of(
                 new Alarm(
                     20L,
-                    AlarmStatus.SCHEDULED,
+                    status,
                     AlarmType.RESERVED,
                     target,
                     AlarmContent.withoutLink("제목", "본문", AlarmCategory.OFFICIAL_NOTICE),
@@ -88,6 +134,7 @@ class AppOfficialNoticeServiceTest {
   private void assertNotFound(long userId) {
     assertThatThrownBy(() -> service.getReceivedNotice(userId, NOTICE_ID))
         .isInstanceOf(OfficialNoticeException.class)
-        .hasMessage("공지가 존재하지 않습니다.");
+        .extracting("error")
+        .isEqualTo(OfficialNoticeFailure.NOT_FOUND_NOTICE);
   }
 }
