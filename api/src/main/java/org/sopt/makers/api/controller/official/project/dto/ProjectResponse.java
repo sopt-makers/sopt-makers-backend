@@ -10,6 +10,7 @@ import org.sopt.makers.domain.official.project.ProjectDetail;
 import org.sopt.makers.domain.official.project.type.ProjectCategory;
 import org.sopt.makers.domain.official.project.type.ProjectLinkType;
 import org.sopt.makers.domain.official.project.type.ProjectMemberRole;
+import org.sopt.makers.domain.official.project.type.ProjectPlatformType;
 import org.sopt.makers.domain.official.project.type.ProjectServiceType;
 
 public class ProjectResponse {
@@ -61,6 +62,8 @@ public class ProjectResponse {
       String logoImage,
       String thumbnailImage,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) String projectImage,
+      List<String> projectImages,
+      List<String> platformTypes,
       boolean isFounding,
       boolean isAvailable,
       LocalDate startAt,
@@ -81,6 +84,8 @@ public class ProjectResponse {
           pd.logoImage(),
           pd.thumbnailImage(),
           pd.projectImage(),
+          pd.projectImages(),
+          pd.platformTypes().stream().map(ProjectPlatformType::getValue).toList(),
           pd.isFounding(),
           pd.isAvailable(),
           pd.startAt(),

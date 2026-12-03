@@ -16,11 +16,11 @@ class ProjectMemberRoleTest {
     "MAINPM, Main PM",
     "PM, PM",
     "TEAMIMPROVEMENT, Team Improvement",
-    "DESIGN, 디자이너",
-    "IOS, iOS 개발자",
-    "ANDROID, Android 개발자",
-    "WEB, 웹 프론트엔드 개발자",
-    "SERVER, 서버 개발자"
+    "DESIGN, Design",
+    "IOS, iOS",
+    "ANDROID, Android",
+    "WEB, Web",
+    "SERVER, Server"
   })
   @DisplayName("역할은 레거시 역할명과 일대일로 대응하고, 이름과 역할명 모두로 찾는다")
   void mapsLegacyDescription(ProjectMemberRole role, String description) {
@@ -30,7 +30,7 @@ class ProjectMemberRoleTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"design, DESIGN", "Server, SERVER", "TEAM LEADER, TEAMLEADER", "ios 개발자, IOS"})
+  @CsvSource({"design, DESIGN", "Server, SERVER", "TEAM LEADER, TEAMLEADER", "ios, IOS"})
   @DisplayName("역할은 대소문자를 구분하지 않고 찾는다")
   void ignoresCase(String value, ProjectMemberRole expected) {
     assertThat(ProjectMemberRole.fromValue(value)).contains(expected);

@@ -1,5 +1,7 @@
 package org.sopt.makers.api.controller.official.project;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -26,6 +28,7 @@ import org.sopt.makers.domain.official.project.ProjectSearchCondition;
 import org.sopt.makers.domain.official.project.service.ProjectService;
 import org.sopt.makers.domain.official.project.type.ProjectLinkType;
 import org.sopt.makers.domain.official.project.type.ProjectMemberRole;
+import org.sopt.makers.domain.official.project.type.ProjectServiceType;
 import org.sopt.makers.domain.official.project.type.ProjectSortDirection;
 import org.sopt.makers.domain.official.project.type.ProjectSortType;
 import org.springframework.test.json.JsonCompareMode;
@@ -160,8 +163,8 @@ class ProjectControllerTest {
   void detailResponseIncludesServiceFlags() throws Exception {
     ProjectDetail detail =
         new ProjectDetail(
-            1L, "프로젝트", 39, null, List.of(), null, null, null, null, null, false, true, null, null,
-            null, null, List.of(), List.of());
+            1L, "프로젝트", 39, null, List.of(), null, null, null, null, null, List.of(), false, true,
+            null, null, null, null, List.of(), List.of());
     when(service.getProjectDetail(1L)).thenReturn(detail);
 
     mvc.perform(get(PROJECTS_URL + "/1"))
@@ -216,6 +219,7 @@ class ProjectControllerTest {
             null,
             null,
             null,
+            List.of(),
             false,
             false,
             null,
@@ -233,10 +237,75 @@ class ProjectControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.links[0].title").value("website"))
         .andExpect(jsonPath("$.data.links[0].url").value("https://web"))
-        .andExpect(jsonPath("$.data.members[0].role").value("디자이너"))
+        .andExpect(jsonPath("$.data.members[0].role").value("Design"))
         .andExpect(jsonPath("$.data.members[0].description").value("UI 디자인"))
-        .andExpect(jsonPath("$.data.members[1].role").value("웹 프론트엔드 개발자"))
+        .andExpect(jsonPath("$.data.members[1].role").value("Web"))
         .andExpect(jsonPath("$.data.members[2].role").value(nullValue()));
+  }
+
+  @Test
+  @DisplayName("상세 응답은 프로젝트 이미지 여러 장을 반환한다")
+  void detailReturnsMultipleProjectImages() throws Exception {
+    var detail =
+        new ProjectDetail(
+            1L,
+            "프로젝트",
+            39,
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            "first.png",
+            List.of("first.png", "second.png"),
+            false,
+            false,
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            List.of());
+    when(service.getProjectDetail(1L)).thenReturn(detail);
+
+    mvc.perform(get(PROJECTS_URL + "/1"))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.data.projectImages").value(containsInAnyOrder("first.png", "second.png")));
+  }
+
+  @Test
+  @DisplayName("상세 응답의 앱 플랫폼은 Android와 iOS 표시명을 사용한다")
+  void detailUsesPlatformDisplayNames() throws Exception {
+    var detail =
+        new ProjectDetail(
+            1L,
+            "프로젝트",
+            39,
+            null,
+            List.of(ProjectServiceType.APP),
+            null,
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            false,
+            false,
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            List.of(
+                new ProjectDetail.ProjectMember("김솝트", ProjectMemberRole.ANDROID, null),
+                new ProjectDetail.ProjectMember("이솝트", ProjectMemberRole.IOS, null)));
+    when(service.getProjectDetail(1L)).thenReturn(detail);
+
+    mvc.perform(get(PROJECTS_URL + "/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.platformTypes").value(contains("Android", "iOS")));
   }
 
   @ParameterizedTest
@@ -318,6 +387,7 @@ class ProjectControllerTest {
                 null,
                 null,
                 "",
+                List.of(""),
                 false,
                 true,
                 null,
