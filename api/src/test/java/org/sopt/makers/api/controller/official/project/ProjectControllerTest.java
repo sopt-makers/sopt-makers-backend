@@ -1,5 +1,6 @@
 package org.sopt.makers.api.controller.official.project;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
@@ -27,6 +28,7 @@ import org.sopt.makers.domain.official.project.ProjectSearchCondition;
 import org.sopt.makers.domain.official.project.service.ProjectService;
 import org.sopt.makers.domain.official.project.type.ProjectLinkType;
 import org.sopt.makers.domain.official.project.type.ProjectMemberRole;
+import org.sopt.makers.domain.official.project.type.ProjectServiceType;
 import org.sopt.makers.domain.official.project.type.ProjectSortDirection;
 import org.sopt.makers.domain.official.project.type.ProjectSortType;
 import org.springframework.test.json.JsonCompareMode;
@@ -271,6 +273,39 @@ class ProjectControllerTest {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.data.projectImages").value(containsInAnyOrder("first.png", "second.png")));
+  }
+
+  @Test
+  @DisplayName("상세 응답의 앱 플랫폼은 Android와 iOS 표시명을 사용한다")
+  void detailUsesPlatformDisplayNames() throws Exception {
+    var detail =
+        new ProjectDetail(
+            1L,
+            "프로젝트",
+            39,
+            null,
+            List.of(ProjectServiceType.APP),
+            null,
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            false,
+            false,
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            List.of(
+                new ProjectDetail.ProjectMember("김솝트", ProjectMemberRole.ANDROID, null),
+                new ProjectDetail.ProjectMember("이솝트", ProjectMemberRole.IOS, null)));
+    when(service.getProjectDetail(1L)).thenReturn(detail);
+
+    mvc.perform(get(PROJECTS_URL + "/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.platformTypes").value(contains("Android", "iOS")));
   }
 
   @ParameterizedTest
