@@ -233,9 +233,9 @@ class ProjectControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.links[0].title").value("website"))
         .andExpect(jsonPath("$.data.links[0].url").value("https://web"))
-        .andExpect(jsonPath("$.data.members[0].role").value("디자이너"))
+        .andExpect(jsonPath("$.data.members[0].role").value("Design"))
         .andExpect(jsonPath("$.data.members[0].description").value("UI 디자인"))
-        .andExpect(jsonPath("$.data.members[1].role").value("웹 프론트엔드 개발자"))
+        .andExpect(jsonPath("$.data.members[1].role").value("Web"))
         .andExpect(jsonPath("$.data.members[2].role").value(nullValue()));
   }
 
