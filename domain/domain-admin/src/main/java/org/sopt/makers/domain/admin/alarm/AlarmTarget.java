@@ -38,4 +38,12 @@ public record AlarmTarget(
   public AlarmTarget withTargetIds(List<String> resolvedIds) {
     return new AlarmTarget(sendAction, targetPart, targetType, generation, resolvedIds);
   }
+
+  /** 이 발송을 받은 사용자인지 확인한다. 전체 발송(sendAll)은 push가 토픽으로 앱 사용자 전원에게 보내므로 대상 목록을 보지 않는다. */
+  public boolean includes(long userId) {
+    if (AlarmSendAction.SEND_ALL.equals(sendAction)) {
+      return true;
+    }
+    return targetIds != null && targetIds.contains(String.valueOf(userId));
+  }
 }
