@@ -19,6 +19,7 @@ public record ProjectDetail(
     String logoImage,
     String thumbnailImage,
     String projectImage,
+    List<String> projectImages,
     boolean isFounding,
     boolean isAvailable,
     LocalDate startAt,

@@ -67,8 +67,8 @@ public class PlaygroundInternalProjectAdapter implements ProjectClientPort {
   }
 
   private ProjectDetail toProjectDetail(OfficialProjectDetailInfo info) {
-    String projectImage =
-        (info.images() != null && !info.images().isEmpty()) ? info.images().get(0) : null;
+    List<String> projectImages = info.images() == null ? List.of() : info.images();
+    String projectImage = projectImages.isEmpty() ? null : projectImages.getFirst();
 
     List<ProjectDetail.ProjectLink> links =
         info.links().stream()
@@ -91,6 +91,7 @@ public class PlaygroundInternalProjectAdapter implements ProjectClientPort {
         info.logoImage(),
         info.thumbnailImage(),
         projectImage,
+        projectImages,
         info.isFounding(),
         info.isAvailable(),
         info.startAt(),

@@ -1,5 +1,6 @@
 package org.sopt.makers.api.controller.official.project;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -160,8 +161,8 @@ class ProjectControllerTest {
   void detailResponseIncludesServiceFlags() throws Exception {
     ProjectDetail detail =
         new ProjectDetail(
-            1L, "프로젝트", 39, null, List.of(), null, null, null, null, null, false, true, null, null,
-            null, null, List.of(), List.of());
+            1L, "프로젝트", 39, null, List.of(), null, null, null, null, null, List.of(), false, true,
+            null, null, null, null, List.of(), List.of());
     when(service.getProjectDetail(1L)).thenReturn(detail);
 
     mvc.perform(get(PROJECTS_URL + "/1"))
@@ -216,6 +217,7 @@ class ProjectControllerTest {
             null,
             null,
             null,
+            List.of(),
             false,
             false,
             null,
@@ -237,6 +239,38 @@ class ProjectControllerTest {
         .andExpect(jsonPath("$.data.members[0].description").value("UI 디자인"))
         .andExpect(jsonPath("$.data.members[1].role").value("Web"))
         .andExpect(jsonPath("$.data.members[2].role").value(nullValue()));
+  }
+
+  @Test
+  @DisplayName("상세 응답은 프로젝트 이미지 여러 장을 반환한다")
+  void detailReturnsMultipleProjectImages() throws Exception {
+    var detail =
+        new ProjectDetail(
+            1L,
+            "프로젝트",
+            39,
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            "first.png",
+            List.of("first.png", "second.png"),
+            false,
+            false,
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            List.of());
+    when(service.getProjectDetail(1L)).thenReturn(detail);
+
+    mvc.perform(get(PROJECTS_URL + "/1"))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.data.projectImages").value(containsInAnyOrder("first.png", "second.png")));
   }
 
   @ParameterizedTest
@@ -318,6 +352,7 @@ class ProjectControllerTest {
                 null,
                 null,
                 "",
+                List.of(""),
                 false,
                 true,
                 null,
