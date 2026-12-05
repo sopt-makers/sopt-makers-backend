@@ -54,29 +54,22 @@ class NewsServiceTest {
   @DisplayName("소식 일괄 교체 시 기존 출처를 유지하고 인스타 수집 소식을 삭제하지 않는다")
   void bulkReplacementPreservesExplicitAndCollectedTypes() {
     var blog =
-        new News(
-            1,
-            "image",
-            "blog",
-            "https://custom.example",
-            null,
-            false,
-            null,
-            null,
-            org.sopt.makers.domain.official.news.NewsType.BLOG,
-            null);
+        News.builder()
+            .id(1)
+            .imageUrl("image")
+            .title("blog")
+            .link("https://custom.example")
+            .type(org.sopt.makers.domain.official.news.NewsType.BLOG)
+            .build();
     var collected =
-        new News(
-            2,
-            "image",
-            "instagram",
-            "https://instagram.com/p/1",
-            null,
-            false,
-            null,
-            null,
-            org.sopt.makers.domain.official.news.NewsType.INSTAGRAM,
-            "post-id");
+        News.builder()
+            .id(2)
+            .imageUrl("image")
+            .title("instagram")
+            .link("https://instagram.com/p/1")
+            .type(org.sopt.makers.domain.official.news.NewsType.INSTAGRAM)
+            .instagramPostId("post-id")
+            .build();
     when(port.findAll()).thenReturn(List.of(blog, collected));
     when(port.save(any())).thenAnswer(inv -> inv.getArgument(0));
     var result =
@@ -92,17 +85,16 @@ class NewsServiceTest {
   }
 
   private News news(int id, Instant time, boolean hidden) {
-    return new News(
-        id,
-        "image",
-        "소식",
-        "link",
-        time,
-        hidden,
-        LocalDateTime.of(2026, 1, 1, 0, 0),
-        null,
-        org.sopt.makers.domain.official.news.NewsType.fromLink("link"),
-        null);
+    return News.builder()
+        .id(id)
+        .imageUrl("image")
+        .title("소식")
+        .link("link")
+        .publishedAt(time)
+        .hidden(hidden)
+        .createdAt(LocalDateTime.of(2026, 1, 1, 0, 0))
+        .type(org.sopt.makers.domain.official.news.NewsType.fromLink("link"))
+        .build();
   }
 
   @Test

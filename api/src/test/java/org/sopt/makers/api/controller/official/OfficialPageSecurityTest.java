@@ -124,17 +124,14 @@ class OfficialPageSecurityTest {
             null,
             null);
     var news =
-        new org.sopt.makers.domain.official.news.News(
-            1,
-            "image",
-            "소식",
-            "link",
-            java.time.Instant.parse("2026-01-01T16:00:00Z"),
-            false,
-            null,
-            null,
-            org.sopt.makers.domain.official.news.NewsType.OTHER,
-            null);
+        org.sopt.makers.domain.official.news.News.builder()
+            .id(1)
+            .imageUrl("image")
+            .title("소식")
+            .link("link")
+            .publishedAt(java.time.Instant.parse("2026-01-01T16:00:00Z"))
+            .type(org.sopt.makers.domain.official.news.NewsType.OTHER)
+            .build();
     when(homepage.getMainPage())
         .thenReturn(
             new HomepageFacade.MainPageData(

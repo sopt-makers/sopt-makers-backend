@@ -306,17 +306,13 @@ class NewsApiTest {
   }
 
   private News news() {
-    return new News(
-        1,
-        "https://sopt.org/image.png",
-        "소식",
-        "https://sopt.org/article",
-        null,
-        false,
-        null,
-        null,
-        org.sopt.makers.domain.official.news.NewsType.fromLink("https://sopt.org/article"),
-        null);
+    return News.builder()
+        .id(1)
+        .imageUrl("https://sopt.org/image.png")
+        .title("소식")
+        .link("https://sopt.org/article")
+        .type(org.sopt.makers.domain.official.news.NewsType.fromLink("https://sopt.org/article"))
+        .build();
   }
 
   private static Stream<Arguments> routes() {

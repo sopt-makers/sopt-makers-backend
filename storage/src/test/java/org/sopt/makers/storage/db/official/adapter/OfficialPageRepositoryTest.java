@@ -76,17 +76,14 @@ class OfficialPageRepositoryTest {
     var entity =
         em.persistAndFlush(
             NewsEntity.fromDomain(
-                new News(
-                    null,
-                    "image",
-                    "소식",
-                    "link",
-                    time,
-                    true,
-                    null,
-                    null,
-                    org.sopt.makers.domain.official.news.NewsType.fromLink("link"),
-                    null)));
+                News.builder()
+                    .imageUrl("image")
+                    .title("소식")
+                    .link("link")
+                    .publishedAt(time)
+                    .hidden(true)
+                    .type(org.sopt.makers.domain.official.news.NewsType.fromLink("link"))
+                    .build()));
     em.clear();
     var news = em.find(NewsEntity.class, entity.getId()).toDomain();
     assertThat(news.publishedAt()).isEqualTo(time);

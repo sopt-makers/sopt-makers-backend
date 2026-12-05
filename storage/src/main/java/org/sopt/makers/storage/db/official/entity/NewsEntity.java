@@ -96,8 +96,18 @@ public class NewsEntity {
   }
 
   public News toDomain() {
-    return new News(
-        id, image, title, link, publishedAt, hidden, createdAt, updatedAt, type, instagramPostId);
+    return News.builder()
+        .id(id)
+        .imageUrl(image)
+        .title(title)
+        .link(link)
+        .publishedAt(publishedAt)
+        .hidden(hidden)
+        .createdAt(createdAt)
+        .updatedAt(updatedAt)
+        .type(type)
+        .instagramPostId(instagramPostId)
+        .build();
   }
 
   public static NewsEntity fromDomain(News news) {
