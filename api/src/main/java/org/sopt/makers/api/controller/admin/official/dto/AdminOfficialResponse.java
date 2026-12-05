@@ -3,6 +3,7 @@ package org.sopt.makers.api.controller.admin.official.dto;
 import java.util.List;
 import org.sopt.makers.domain.official.admin.facade.AdminOfficialFacade;
 import org.sopt.makers.domain.official.homepage.review.HomepageReviewType;
+import org.sopt.makers.domain.official.news.NewsType;
 
 public class AdminOfficialResponse {
 
@@ -74,7 +75,9 @@ public class AdminOfficialResponse {
       List<LatestNewsData> latestNews =
           data.news() == null
               ? null
-              : data.news().stream().map(n -> new LatestNewsData(n.id(), n.title())).toList();
+              : data.news().stream()
+                  .map(n -> new LatestNewsData(n.id(), n.title(), n.instagramPostId(), n.type()))
+                  .toList();
 
       List<CoreValueData> coreValue =
           data.coreValues() == null
@@ -219,7 +222,7 @@ public class AdminOfficialResponse {
 
   public record PartIntroductionData(String part, String description) {}
 
-  public record LatestNewsData(Integer id, String title) {}
+  public record LatestNewsData(Integer id, String title, String instagramPostId, NewsType type) {}
 
   public record CoreValueData(
       String value, String description, String detailDescription, String image) {}

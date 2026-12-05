@@ -10,6 +10,7 @@ import org.sopt.makers.domain.official.admin.facade.AdminOfficialFacade;
 import org.sopt.makers.domain.official.admin.port.AdminCachePort;
 import org.sopt.makers.domain.official.faq.FaqCategory;
 import org.sopt.makers.domain.official.homepage.review.HomepageReviewType;
+import org.sopt.makers.domain.official.news.NewsType;
 
 public class AdminOfficialRequest {
 
@@ -67,7 +68,10 @@ public class AdminOfficialRequest {
       @Valid List<ReviewRequest> review) {
 
     public record NewsRequest(
-        @NotEmpty String title, @NotEmpty String link, @NotNull String imageFileName) {}
+        @NotEmpty String title,
+        @NotEmpty String link,
+        @NotNull String imageFileName,
+        NewsType type) {}
 
     public record ReviewRequest(
         @NotBlank @Size(max = 10) String title,
@@ -83,7 +87,7 @@ public class AdminOfficialRequest {
                   .map(
                       n ->
                           new AdminOfficialFacade.AddHomeRequest.NewsFileRequest(
-                              n.title(), n.link(), n.imageFileName()))
+                              n.title(), n.link(), n.imageFileName(), n.type()))
                   .toList();
       List<AdminOfficialFacade.AddHomeRequest.ReviewRequest> reviewRequests =
           review == null
