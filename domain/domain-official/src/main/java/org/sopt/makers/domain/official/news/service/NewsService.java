@@ -8,6 +8,7 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.domain.official.news.exception.NewsException;
 import org.sopt.makers.domain.official.news.port.NewsFileStoragePort;
 import org.sopt.makers.domain.official.news.port.NewsRepositoryPort;
@@ -32,7 +33,7 @@ public class NewsService {
   @Transactional
   public News createWithFile(CreateNewsWithFileCommand command) {
     String imageUrl = newsFileStoragePort.upload(command.image(), NEWS_IMAGE_DIRECTORY);
-    News news = News.create(imageUrl, command.title(), command.link());
+    News news = News.create(imageUrl, command.title(), command.link(), command.type());
     News saved = newsRepositoryPort.save(news);
     log.info("최신소식 추가 완료 - id={}", saved.id());
     return saved;
@@ -40,7 +41,7 @@ public class NewsService {
 
   @Transactional
   public News create(CreateNewsCommand command) {
-    News news = News.create(command.imageUrl(), command.title(), command.link());
+    News news = News.create(command.imageUrl(), command.title(), command.link(), command.type());
     News saved = newsRepositoryPort.save(news);
     log.info("최신소식 추가 완료 - id={}", saved.id());
     return saved;
@@ -50,7 +51,7 @@ public class NewsService {
   public List<News> createAll(BulkCreateNewsCommand command) {
     List<News> news =
         command.news().stream()
-            .map(data -> News.create(data.imageUrl(), data.title(), data.link()))
+            .map(data -> News.create(data.imageUrl(), data.title(), data.link(), data.type()))
             .toList();
     List<News> saved = newsRepositoryPort.saveAll(news);
     log.info("최신소식 일괄 생성 완료 - count={}", saved.size());
@@ -59,8 +60,32 @@ public class NewsService {
 
   @Transactional
   public List<News> replaceAll(BulkCreateNewsCommand command) {
-    newsRepositoryPort.deleteAll();
-    return createAll(command);
+    List<News> existing = newsRepositoryPort.findAll();
+    java.util.Set<Integer> retained = new java.util.HashSet<>();
+    List<News> saved = new java.util.ArrayList<>();
+    for (BulkCreateNewsCommand.NewsData item : command.news()) {
+      News match =
+          existing.stream()
+              .filter(n -> !retained.contains(n.id()) && Objects.equals(n.link(), item.link()))
+              .findFirst()
+              .orElse(null);
+      if (match == null) {
+        saved.add(
+            newsRepositoryPort.save(
+                News.create(item.imageUrl(), item.title(), item.link(), item.type())));
+      } else {
+        retained.add(match.id());
+        saved.add(
+            match.hidden()
+                ? match
+                : newsRepositoryPort.save(
+                    match.update(item.imageUrl(), item.title(), item.link(), item.type())));
+      }
+    }
+    existing.stream()
+        .filter(n -> n.instagramPostId() == null && !retained.contains(n.id()))
+        .forEach(newsRepositoryPort::delete);
+    return saved;
   }
 
   @Transactional
@@ -70,7 +95,8 @@ public class NewsService {
       newsFileStoragePort.delete(news.imageUrl());
     }
     News saved =
-        newsRepositoryPort.save(news.update(command.imageUrl(), command.title(), command.link()));
+        newsRepositoryPort.save(
+            news.update(command.imageUrl(), command.title(), command.link(), command.type()));
     log.info("최신소식 수정 완료 - id={}", id);
     return saved;
   }
@@ -83,7 +109,9 @@ public class NewsService {
       newsFileStoragePort.delete(news.imageUrl());
       imageUrl = newsFileStoragePort.upload(command.image(), NEWS_IMAGE_DIRECTORY);
     }
-    News saved = newsRepositoryPort.save(news.update(imageUrl, command.title(), command.link()));
+    News saved =
+        newsRepositoryPort.save(
+            news.update(imageUrl, command.title(), command.link(), command.type()));
     log.info("최신소식 수정 완료 - id={}", id);
     return saved;
   }
@@ -121,18 +149,40 @@ public class NewsService {
     return newsFileStoragePort.generatePresignedUrl(request);
   }
 
-  public record CreateNewsCommand(String imageUrl, String title, String link) {}
+  public record CreateNewsCommand(String imageUrl, String title, String link, NewsType type) {
+    public CreateNewsCommand(String imageUrl, String title, String link) {
+      this(imageUrl, title, link, null);
+    }
+  }
 
   public record CreateNewsWithFileCommand(
-      NewsFileStoragePort.UploadFile image, String title, String link) {}
+      NewsFileStoragePort.UploadFile image, String title, String link, NewsType type) {
+    public CreateNewsWithFileCommand(
+        NewsFileStoragePort.UploadFile image, String title, String link) {
+      this(image, title, link, null);
+    }
+  }
 
-  public record EditNewsCommand(String imageUrl, String title, String link) {}
+  public record EditNewsCommand(String imageUrl, String title, String link, NewsType type) {
+    public EditNewsCommand(String imageUrl, String title, String link) {
+      this(imageUrl, title, link, null);
+    }
+  }
 
   public record EditNewsWithFileCommand(
-      NewsFileStoragePort.UploadFile image, String title, String link) {}
+      NewsFileStoragePort.UploadFile image, String title, String link, NewsType type) {
+    public EditNewsWithFileCommand(
+        NewsFileStoragePort.UploadFile image, String title, String link) {
+      this(image, title, link, null);
+    }
+  }
 
   public record BulkCreateNewsCommand(List<NewsData> news) {
 
-    public record NewsData(String title, String link, String imageUrl) {}
+    public record NewsData(String title, String link, String imageUrl, NewsType type) {
+      public NewsData(String title, String link, String imageUrl) {
+        this(title, link, imageUrl, null);
+      }
+    }
   }
 }

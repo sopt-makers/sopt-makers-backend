@@ -26,6 +26,7 @@ import org.sopt.makers.domain.official.member.Member;
 import org.sopt.makers.domain.official.member.MemberRole;
 import org.sopt.makers.domain.official.member.SnsLinks;
 import org.sopt.makers.domain.official.member.service.MemberService;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.domain.official.news.service.NewsService;
 import org.sopt.makers.domain.official.part.service.PartService;
 import org.sopt.makers.domain.official.recruit.RecruitPartInfo;
@@ -165,7 +166,8 @@ public class AdminOfficialFacade {
                         n.title(),
                         n.link(),
                         adminFileStoragePort.generatePresignedUrl(
-                            n.imageFileName(), request.generationId() + "/news/"));
+                            n.imageFileName(), request.generationId() + "/news/"),
+                        n.type());
                   })
               .toList();
     }
@@ -210,7 +212,8 @@ public class AdminOfficialFacade {
                           new NewsService.BulkCreateNewsCommand.NewsData(
                               n.title(),
                               n.link(),
-                              adminFileStoragePort.getOriginalUrl(n.imageUrl())))
+                              adminFileStoragePort.getOriginalUrl(n.imageUrl()),
+                              n.type()))
                   .toList()));
     }
 
@@ -615,7 +618,11 @@ public class AdminOfficialFacade {
       String homeHeaderImageFileName,
       List<NewsFileRequest> news,
       List<ReviewRequest> reviews) {
-    public record NewsFileRequest(String title, String link, String imageFileName) {}
+    public record NewsFileRequest(String title, String link, String imageFileName, NewsType type) {
+      public NewsFileRequest(String title, String link, String imageFileName) {
+        this(title, link, imageFileName, null);
+      }
+    }
 
     public record ReviewRequest(
         String title, String content, String authorInfo, HomepageReviewType type) {}

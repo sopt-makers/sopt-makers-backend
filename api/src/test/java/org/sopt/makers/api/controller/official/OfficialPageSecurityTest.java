@@ -132,6 +132,8 @@ class OfficialPageSecurityTest {
             java.time.Instant.parse("2026-01-01T16:00:00Z"),
             false,
             null,
+            null,
+            org.sopt.makers.domain.official.news.NewsType.OTHER,
             null);
     when(homepage.getMainPage())
         .thenReturn(

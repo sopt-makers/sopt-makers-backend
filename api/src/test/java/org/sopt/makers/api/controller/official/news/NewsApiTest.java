@@ -71,6 +71,34 @@ class NewsApiTest {
   }
 
   @Test
+  @DisplayName("JSON과 멀티파트 등록 요청에서 명시한 출처 타입을 서비스에 전달한다")
+  void forwardsExplicitTypeFromJsonAndMultipart() throws Exception {
+    mvc.perform(
+            post(BASE + "/v2")
+                .header("Authorization", "Bearer admin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"imageUrl\":\"image\",\"title\":\"소식\",\"link\":\"https://custom.example\",\"type\":\"BLOG\"}"))
+        .andExpect(status().isCreated());
+    var json = ArgumentCaptor.forClass(NewsService.CreateNewsCommand.class);
+    verify(service).create(json.capture());
+    assertThat(json.getValue().type())
+        .isEqualTo(org.sopt.makers.domain.official.news.NewsType.BLOG);
+    mvc.perform(
+            multipart(BASE)
+                .file(image())
+                .param("title", "소식")
+                .param("link", "https://custom.example")
+                .param("type", "INSTAGRAM")
+                .header("Authorization", "Bearer admin"))
+        .andExpect(status().isCreated());
+    var multipart = ArgumentCaptor.forClass(NewsService.CreateNewsWithFileCommand.class);
+    verify(service).createWithFile(multipart.capture());
+    assertThat(multipart.getValue().type())
+        .isEqualTo(org.sopt.makers.domain.official.news.NewsType.INSTAGRAM);
+  }
+
+  @Test
   @DisplayName("파일로 소식을 등록하면 업로드 파일을 전달하고 성공 메시지를 반환한다")
   void createsWithFile() throws Exception {
     mvc.perform(
@@ -279,7 +307,16 @@ class NewsApiTest {
 
   private News news() {
     return new News(
-        1, "https://sopt.org/image.png", "소식", "https://sopt.org/article", null, false, null, null);
+        1,
+        "https://sopt.org/image.png",
+        "소식",
+        "https://sopt.org/article",
+        null,
+        false,
+        null,
+        null,
+        org.sopt.makers.domain.official.news.NewsType.fromLink("https://sopt.org/article"),
+        null);
   }
 
   private static Stream<Arguments> routes() {
