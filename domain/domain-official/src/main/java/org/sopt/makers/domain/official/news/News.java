@@ -17,6 +17,10 @@ public record News(
     LocalDateTime updatedAt,
     NewsType type,
     String instagramPostId) {
+  public News {
+    type = type != null ? type : NewsType.fromLink(link);
+  }
+
   public static News fromInstagramPost(
       String title, String link, String imageUrl, String postId, Instant publishedAt) {
     return News.builder()
@@ -43,11 +47,11 @@ public record News(
 
   public static News create(String imageUrl, String title, String link, NewsType type) {
     return News.builder()
-        .imageUrl(imageUrl)
-        .title(title)
-        .link(link)
-        .type(type != null ? type : NewsType.fromLink(link))
-        .build();
+            .imageUrl(imageUrl)
+            .title(title)
+            .link(link)
+            .type(type)
+            .build();
   }
 
   public News update(String imageUrl, String title, String link) {

@@ -7,6 +7,22 @@ import org.junit.jupiter.api.Test;
 
 class NewsTypeTest {
   @Test
+  @DisplayName("모든 생성 경로에서 타입 생략 시 링크로 출처를 추론하고 명시한 타입은 유지한다")
+  void resolvesTypeAcrossCreationPaths() {
+    String link = "https://blog.naver.com/sopt";
+    for (NewsType type : new NewsType[] {null, NewsType.OTHER}) {
+      NewsType expected = type == null ? NewsType.BLOG : type;
+      assertThat(News.create("image", "title", link, type).type()).isEqualTo(expected);
+      assertThat(News.builder().link(link).type(type).build().type()).isEqualTo(expected);
+      assertThat(new News(null, "image", "title", link, null, false, null, null, type, null).type())
+          .isEqualTo(expected);
+    }
+    assertThat(News.builder().build().type()).isEqualTo(NewsType.OTHER);
+    assertThat(News.create("image", "title", link).toBuilder().type(null).build().type())
+        .isEqualTo(NewsType.BLOG);
+  }
+
+  @Test
   @DisplayName("알려진 호스트로 출처를 분류하고 유사 도메인과 잘못된 링크는 OTHER로 처리한다")
   void infersKnownHostsAndRejectsLookalikes() {
     for (String link :
