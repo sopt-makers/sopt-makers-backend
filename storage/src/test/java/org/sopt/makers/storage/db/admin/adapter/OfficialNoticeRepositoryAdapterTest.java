@@ -13,6 +13,7 @@ import org.sopt.makers.domain.admin.alarm.AlarmLinkType;
 import org.sopt.makers.domain.admin.alarm.AlarmStatus;
 import org.sopt.makers.domain.admin.alarm.AlarmTarget;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
+import org.sopt.makers.domain.admin.officialnotice.OfficialNoticeWithAlarm;
 import org.sopt.makers.storage.support.AdminJpaTestConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -119,8 +120,7 @@ class OfficialNoticeRepositoryAdapterTest {
     return saved.id();
   }
 
-  private static List<Long> ids(
-      List<org.sopt.makers.domain.admin.officialnotice.OfficialNoticeWithAlarm> rows) {
+  private static List<Long> ids(List<OfficialNoticeWithAlarm> rows) {
     return rows.stream().map(row -> row.notice().id()).toList();
   }
 

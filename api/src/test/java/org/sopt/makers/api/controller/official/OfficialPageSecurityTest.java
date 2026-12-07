@@ -4,10 +4,12 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.sopt.makers.api.common.config.SecurityConfig;
@@ -17,8 +19,15 @@ import org.sopt.makers.api.common.security.jwt.JwtAccessTokenService;
 import org.sopt.makers.api.controller.official.homepage.HomepageController;
 import org.sopt.makers.api.controller.official.project.ProjectController;
 import org.sopt.makers.api.controller.official.recruit.RecruitPageController;
+import org.sopt.makers.domain.official.faq.Faq;
+import org.sopt.makers.domain.official.faq.FaqCategory;
+import org.sopt.makers.domain.official.generation.BrandingColor;
 import org.sopt.makers.domain.official.generation.Generation;
 import org.sopt.makers.domain.official.homepage.facade.HomepageFacade;
+import org.sopt.makers.domain.official.homepage.review.HomepageReview;
+import org.sopt.makers.domain.official.homepage.review.HomepageReviewType;
+import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.domain.official.project.service.ProjectService;
 import org.sopt.makers.domain.official.recruit.facade.RecruitPageFacade;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -105,32 +114,21 @@ class OfficialPageSecurityTest {
     mvc.perform(get(path)).andExpect(status().isUnauthorized());
   }
 
-  @org.junit.jupiter.api.Test
+  @Test
   @DisplayName("메인 페이지는 FAQ와 후기 유형 및 소식 게시일과 활동 통계를 반환한다")
   void mainPageIncludesDetails() throws Exception {
     var generation = new Generation(39, "SOPT", null, null, null, null);
-    var faq =
-        new org.sopt.makers.domain.official.faq.Faq(
-            1L,
-            org.sopt.makers.domain.official.faq.FaqCategory.QUALIFICATION,
-            List.of(new org.sopt.makers.domain.official.faq.Faq.QuestionAnswer("질문", "답변")));
+    var faq = new Faq(1L, FaqCategory.QUALIFICATION, List.of(new Faq.QuestionAnswer("질문", "답변")));
     var review =
-        new org.sopt.makers.domain.official.homepage.review.HomepageReview(
-            1L,
-            org.sopt.makers.domain.official.homepage.review.HomepageReviewType.RECRUITING,
-            "후기",
-            "내용",
-            "작성자",
-            null,
-            null);
+        new HomepageReview(1L, HomepageReviewType.RECRUITING, "후기", "내용", "작성자", null, null);
     var news =
-        org.sopt.makers.domain.official.news.News.builder()
+        News.builder()
             .id(1)
             .imageUrl("image")
             .title("소식")
             .link("link")
-            .publishedAt(java.time.Instant.parse("2026-01-01T16:00:00Z"))
-            .type(org.sopt.makers.domain.official.news.NewsType.OTHER)
+            .publishedAt(Instant.parse("2026-01-01T16:00:00Z"))
+            .type(NewsType.OTHER)
             .build();
     when(homepage.getMainPage())
         .thenReturn(
@@ -153,7 +151,7 @@ class OfficialPageSecurityTest {
         .andExpect(jsonPath("$.data.activitiesRecords.availableServiceCount").value(5));
   }
 
-  @org.junit.jupiter.api.Test
+  @Test
   @DisplayName("브랜딩 색상 조회는 최신 기수의 네 가지 색상을 반환한다")
   void brandingColors() throws Exception {
     when(homepage.getBrandingGeneration())
@@ -164,8 +162,7 @@ class OfficialPageSecurityTest {
                 null,
                 null,
                 null,
-                new org.sopt.makers.domain.official.generation.BrandingColor(
-                    "#111111", "#222222", "#333333", "#444444")));
+                new BrandingColor("#111111", "#222222", "#333333", "#444444")));
     mvc.perform(get("/v2/homepage/branding-color"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.darkModeKeyColor").value("#111111"))

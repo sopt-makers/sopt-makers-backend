@@ -2,6 +2,7 @@ package org.sopt.makers.domain.official.news;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -52,8 +53,7 @@ class NewsTypeTest {
   @DisplayName("인스타 수집 소식은 수정해도 INSTAGRAM 출처와 게시물 ID를 유지한다")
   void collectedNewsAlwaysKeepsInstagramType() {
     News news =
-        News.fromInstagramPost(
-            "title", "https://example.com", "image", "post-id", java.time.Instant.now());
+        News.fromInstagramPost("title", "https://example.com", "image", "post-id", Instant.now());
     assertThat(news.type()).isEqualTo(NewsType.INSTAGRAM);
     assertThat(news.update("image", "edited", news.link(), NewsType.BLOG).type())
         .isEqualTo(NewsType.INSTAGRAM);

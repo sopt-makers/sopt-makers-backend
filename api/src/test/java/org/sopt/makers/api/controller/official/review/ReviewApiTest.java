@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Map;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.sopt.makers.api.common.exception.GlobalExceptionHandler;
 import org.sopt.makers.api.common.security.filter.*;
 import org.sopt.makers.api.common.security.jwt.JwtAccessTokenService;
 import org.sopt.makers.api.controller.official.homepage.review.HomepageReviewController;
+import org.sopt.makers.core.type.Part;
 import org.sopt.makers.domain.official.homepage.review.*;
 import org.sopt.makers.domain.official.homepage.review.service.HomepageReviewService;
 import org.sopt.makers.domain.official.review.*;
@@ -74,8 +76,7 @@ class ReviewApiTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.currentPage").value(2))
         .andExpect(jsonPath("$.data.limit").value(5));
-    var condition =
-        new ReviewSearchCondition("전체 활동", "세미나", org.sopt.makers.core.type.Part.SERVER, 39);
+    var condition = new ReviewSearchCondition("전체 활동", "세미나", Part.SERVER, 39);
     verify(reviews).search(condition, 5L, 5);
     verify(reviews).count(condition);
     verifyNoInteractions(tokens);
@@ -174,7 +175,7 @@ class ReviewApiTest {
      """))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.message").value("홈페이지 리뷰 추가에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     verify(homepage)
         .create(
             new HomepageReviewService.CreateHomepageReviewCommand(
@@ -225,7 +226,7 @@ class ReviewApiTest {
      """))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("홈페이지 리뷰 수정에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     verify(homepage)
         .edit(1L, new HomepageReviewService.EditHomepageReviewCommand("수정", "내용", "작성자", null));
   }

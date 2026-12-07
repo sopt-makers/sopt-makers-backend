@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import org.sopt.makers.api.common.security.authentication.CustomAuthentication;
 import org.sopt.makers.api.common.security.filter.*;
 import org.sopt.makers.api.common.security.jwt.JwtAccessTokenService;
 import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.domain.official.news.service.NewsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.*;
@@ -82,8 +84,7 @@ class NewsApiTest {
         .andExpect(status().isCreated());
     var json = ArgumentCaptor.forClass(NewsService.CreateNewsCommand.class);
     verify(service).create(json.capture());
-    assertThat(json.getValue().type())
-        .isEqualTo(org.sopt.makers.domain.official.news.NewsType.BLOG);
+    assertThat(json.getValue().type()).isEqualTo(NewsType.BLOG);
     mvc.perform(
             multipart(BASE)
                 .file(image())
@@ -94,8 +95,7 @@ class NewsApiTest {
         .andExpect(status().isCreated());
     var multipart = ArgumentCaptor.forClass(NewsService.CreateNewsWithFileCommand.class);
     verify(service).createWithFile(multipart.capture());
-    assertThat(multipart.getValue().type())
-        .isEqualTo(org.sopt.makers.domain.official.news.NewsType.INSTAGRAM);
+    assertThat(multipart.getValue().type()).isEqualTo(NewsType.INSTAGRAM);
   }
 
   @Test
@@ -109,7 +109,7 @@ class NewsApiTest {
                 .header("Authorization", "Bearer admin"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.message").value("최신소식 추가에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     var captor = ArgumentCaptor.forClass(NewsService.CreateNewsWithFileCommand.class);
     verify(service).createWithFile(captor.capture());
     assertThat(captor.getValue().title()).isEqualTo("소식");
@@ -129,7 +129,7 @@ class NewsApiTest {
                 .content(BODY))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.message").value("최신소식 추가에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     verify(service)
         .create(
             new NewsService.CreateNewsCommand(
@@ -147,7 +147,7 @@ class NewsApiTest {
                 .header("Authorization", "Bearer admin"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("최신소식 수정에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     var captor = ArgumentCaptor.forClass(NewsService.EditNewsWithFileCommand.class);
     verify(service).editWithFile(eq(1), captor.capture());
     assertThat(captor.getValue().image().originalFilename()).isEqualTo("news.png");
@@ -185,7 +185,7 @@ class NewsApiTest {
                 .content(BODY))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("최신소식 수정에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     verify(service)
         .edit(
             1,
@@ -203,7 +203,7 @@ class NewsApiTest {
                 .content("{\"id\":1}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("최신소식 삭제에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     verify(service).delete(1);
   }
 
@@ -311,7 +311,7 @@ class NewsApiTest {
         .imageUrl("https://sopt.org/image.png")
         .title("소식")
         .link("https://sopt.org/article")
-        .type(org.sopt.makers.domain.official.news.NewsType.fromLink("https://sopt.org/article"))
+        .type(NewsType.fromLink("https://sopt.org/article"))
         .build();
   }
 

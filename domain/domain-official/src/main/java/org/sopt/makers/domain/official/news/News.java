@@ -3,6 +3,8 @@ package org.sopt.makers.domain.official.news;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import lombok.Builder;
 
 @Builder(toBuilder = true)
@@ -38,7 +40,7 @@ public record News(
         ? null
         : publishedAt
             .atZone(ZoneId.of("Asia/Seoul"))
-            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd"));
+            .format(DateTimeFormatter.ofPattern("yyyy.MM.dd"));
   }
 
   public static News create(String imageUrl, String title, String link) {
@@ -46,12 +48,7 @@ public record News(
   }
 
   public static News create(String imageUrl, String title, String link, NewsType type) {
-    return News.builder()
-            .imageUrl(imageUrl)
-            .title(title)
-            .link(link)
-            .type(type)
-            .build();
+    return News.builder().imageUrl(imageUrl).title(title).link(link).type(type).build();
   }
 
   public News update(String imageUrl, String title, String link) {
@@ -64,7 +61,7 @@ public record News(
             ? NewsType.INSTAGRAM
             : type != null
                 ? type
-                : java.util.Objects.equals(this.link, link) ? this.type : NewsType.fromLink(link);
+                : Objects.equals(this.link, link) ? this.type : NewsType.fromLink(link);
     return toBuilder().imageUrl(imageUrl).title(title).link(link).type(resolved).build();
   }
 }

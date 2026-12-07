@@ -23,6 +23,7 @@ import org.sopt.makers.api.common.security.filter.ApiKeyAuthenticationFilter;
 import org.sopt.makers.api.common.security.filter.AuthenticationExceptionFilter;
 import org.sopt.makers.api.common.security.filter.JwtAuthenticationFilter;
 import org.sopt.makers.api.common.security.jwt.JwtAccessTokenService;
+import org.sopt.makers.api.controller.admin.attendance.AdminAttendanceController;
 import org.sopt.makers.api.controller.playground.user.PlaygroundUserController;
 import org.sopt.makers.domain.admin.attendance.service.AttendanceService;
 import org.sopt.makers.domain.admin.member.service.AdminMemberService;
@@ -149,7 +150,7 @@ class MemberSecurityTest {
   @Import({
     SecurityConfig.class,
     MemberController.class,
-    org.sopt.makers.api.controller.admin.attendance.AdminAttendanceController.class,
+    AdminAttendanceController.class,
     GlobalExceptionHandler.class,
     JwtAuthenticationFilter.class,
     ApiKeyAuthenticationFilter.class,

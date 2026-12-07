@@ -3,6 +3,7 @@ package org.sopt.makers.api.controller.official.homepage.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.sopt.makers.domain.official.faq.Faq;
+import org.sopt.makers.domain.official.generation.Generation;
 import org.sopt.makers.domain.official.homepage.facade.HomepageFacade;
 import org.sopt.makers.domain.official.homepage.review.HomepageReview;
 import org.sopt.makers.domain.official.homepage.review.HomepageReviewType;
@@ -47,8 +48,7 @@ public record HomepageMainResponse(
       String lightModeKeyColor,
       String lightModeTextColor) {
 
-    public static BrandingColor from(
-        org.sopt.makers.domain.official.generation.Generation generation) {
+    public static BrandingColor from(Generation generation) {
       if (generation.brandingColor() == null) {
         return null;
       }

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.sopt.makers.domain.official.activityschedule.ActivitySchedule;
 import org.sopt.makers.domain.official.corevalue.CoreValue;
+import org.sopt.makers.domain.official.generation.Generation;
 import org.sopt.makers.domain.official.homepage.facade.HomepageFacade;
 import org.sopt.makers.domain.official.member.Member;
 import org.sopt.makers.domain.official.recruit.RecruitPart;
@@ -38,8 +39,7 @@ public record HomepageAboutResponse(
       String lightModeKeyColor,
       String lightModeTextColor) {
 
-    public static BrandingColor from(
-        org.sopt.makers.domain.official.generation.Generation generation) {
+    public static BrandingColor from(Generation generation) {
       if (generation.brandingColor() == null) {
         return null;
       }

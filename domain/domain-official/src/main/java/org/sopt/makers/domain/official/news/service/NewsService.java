@@ -2,9 +2,12 @@ package org.sopt.makers.domain.official.news.service;
 
 import static org.sopt.makers.domain.official.news.exception.NewsFailure.NOT_FOUND_NEWS;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.sopt.makers.domain.official.news.News;
@@ -61,8 +64,8 @@ public class NewsService {
   @Transactional
   public List<News> replaceAll(BulkCreateNewsCommand command) {
     List<News> existing = newsRepositoryPort.findAll();
-    java.util.Set<Integer> retained = new java.util.HashSet<>();
-    List<News> saved = new java.util.ArrayList<>();
+    Set<Integer> retained = new HashSet<>();
+    List<News> saved = new ArrayList<>();
     for (BulkCreateNewsCommand.NewsData item : command.news()) {
       News match =
           existing.stream()

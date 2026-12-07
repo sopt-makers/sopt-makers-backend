@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -158,10 +159,7 @@ class AdminBannerControllerTest {
             (key, value) ->
                 request.file(
                     new MockMultipartFile(
-                        key,
-                        "",
-                        "text/plain",
-                        value.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+                        key, "", "text/plain", value.getBytes(StandardCharsets.UTF_8))));
     request.file(new MockMultipartFile("image_pc", "pc.png", "image/png", new byte[] {1}));
     request.file(new MockMultipartFile("image_mobile", "mobile.png", "image/png", new byte[] {2}));
     return request;
