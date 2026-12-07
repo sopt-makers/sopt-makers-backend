@@ -5,6 +5,8 @@ import static lombok.AccessLevel.PROTECTED;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -18,6 +20,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 
 @Entity
 @Getter
@@ -39,6 +42,13 @@ public class NewsEntity {
 
   @Column(name = "link", nullable = false)
   private String link;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 20)
+  private NewsType type;
+
+  @Column(name = "instagram_post_id", unique = true)
+  private String instagramPostId;
 
   @Column(name = "published_at")
   private Instant publishedAt;
@@ -63,7 +73,11 @@ public class NewsEntity {
       Instant publishedAt,
       boolean hidden,
       LocalDateTime createdAt,
-      LocalDateTime updatedAt) {
+      LocalDateTime updatedAt,
+      NewsType type,
+      String instagramPostId) {
+    this.type = type;
+    this.instagramPostId = instagramPostId;
     this.id = id;
     this.image = image;
     this.title = title;
@@ -82,11 +96,24 @@ public class NewsEntity {
   }
 
   public News toDomain() {
-    return new News(id, image, title, link, publishedAt, hidden, createdAt, updatedAt);
+    return News.builder()
+        .id(id)
+        .imageUrl(image)
+        .title(title)
+        .link(link)
+        .publishedAt(publishedAt)
+        .hidden(hidden)
+        .createdAt(createdAt)
+        .updatedAt(updatedAt)
+        .type(type)
+        .instagramPostId(instagramPostId)
+        .build();
   }
 
   public static NewsEntity fromDomain(News news) {
     return NewsEntity.builder()
+        .type(news.type())
+        .instagramPostId(news.instagramPostId())
         .id(news.id())
         .image(news.imageUrl())
         .title(news.title())

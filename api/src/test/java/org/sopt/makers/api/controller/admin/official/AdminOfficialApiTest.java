@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -183,7 +184,7 @@ class AdminOfficialApiTest {
         .andExpect(jsonPath("$.data.news[0].imagePresignedUrl").value("https://news/upload"));
     var captor = ArgumentCaptor.forClass(AdminOfficialFacade.AddHomeRequest.class);
     verify(facade).addHomeData(captor.capture());
-    org.assertj.core.api.Assertions.assertThat(captor.getValue().reviews().getFirst().type())
+    Assertions.assertThat(captor.getValue().reviews().getFirst().type())
         .isEqualTo(HomepageReviewType.RECRUITING);
   }
 
@@ -200,12 +201,11 @@ class AdminOfficialApiTest {
         .andExpect(jsonPath("$.data.headerImage").value("https://about/upload"));
     var captor = ArgumentCaptor.forClass(AdminOfficialFacade.AddAboutRequest.class);
     verify(facade).addAboutData(captor.capture());
-    org.assertj.core.api.Assertions.assertThat(captor.getValue().members().getFirst().snsEmail())
+    Assertions.assertThat(captor.getValue().members().getFirst().snsEmail())
         .isEqualTo("user@sopt.org");
-    org.assertj.core.api.Assertions.assertThat(captor.getValue().members().getFirst().snsGithub())
+    Assertions.assertThat(captor.getValue().members().getFirst().snsGithub())
         .isEqualTo("https://github.com/user");
-    org.assertj.core.api.Assertions.assertThat(
-            captor.getValue().activitySchedules().getFirst().startDate())
+    Assertions.assertThat(captor.getValue().activitySchedules().getFirst().startDate())
         .isEqualTo(LocalDate.of(2026, 3, 28));
   }
 
@@ -222,7 +222,7 @@ class AdminOfficialApiTest {
         .andExpect(jsonPath("$.data.recruitHeaderImage").value("https://recruit/upload"));
     var captor = ArgumentCaptor.forClass(AdminOfficialFacade.AddRecruitRequest.class);
     verify(facade).addRecruitData(captor.capture());
-    org.assertj.core.api.Assertions.assertThat(captor.getValue().faqs())
+    Assertions.assertThat(captor.getValue().faqs())
         .extracting(AdminCachePort.FaqData::category)
         .containsExactly(FaqCategory.QUALIFICATION);
   }
@@ -297,8 +297,8 @@ class AdminOfficialApiTest {
         .andExpect(status().isCreated());
     var captor = ArgumentCaptor.forClass(AdminOfficialFacade.AddHomeRequest.class);
     verify(facade, times(2)).addHomeData(captor.capture());
-    org.assertj.core.api.Assertions.assertThat(captor.getAllValues().get(0).reviews()).isNull();
-    org.assertj.core.api.Assertions.assertThat(captor.getAllValues().get(1).reviews()).isEmpty();
+    Assertions.assertThat(captor.getAllValues().get(0).reviews()).isNull();
+    Assertions.assertThat(captor.getAllValues().get(1).reviews()).isEmpty();
   }
 
   @Test
@@ -321,7 +321,7 @@ class AdminOfficialApiTest {
         .andExpect(status().isCreated());
     var captor = ArgumentCaptor.forClass(AdminOfficialFacade.AddRecruitRequest.class);
     verify(facade).addRecruitData(captor.capture());
-    org.assertj.core.api.Assertions.assertThat(captor.getValue().faqs())
+    Assertions.assertThat(captor.getValue().faqs())
         .extracting(AdminCachePort.FaqData::category)
         .containsExactly(FaqCategory.SERVER);
   }
@@ -338,7 +338,7 @@ class AdminOfficialApiTest {
         .andExpect(status().isCreated());
     var captor = ArgumentCaptor.forClass(AdminOfficialFacade.AddRecruitRequest.class);
     verify(facade).addRecruitData(captor.capture());
-    org.assertj.core.api.Assertions.assertThat(captor.getValue().faqs()).isEmpty();
+    Assertions.assertThat(captor.getValue().faqs()).isEmpty();
   }
 
   private MockHttpServletRequestBuilder adminPost(String path, String body) {
@@ -379,7 +379,7 @@ class AdminOfficialApiTest {
         .andExpect(status().isCreated());
     var captor = ArgumentCaptor.forClass(AdminOfficialFacade.AddRecruitRequest.class);
     verify(facade).addRecruitData(captor.capture());
-    org.assertj.core.api.Assertions.assertThat(captor.getValue().faqs())
+    Assertions.assertThat(captor.getValue().faqs())
         .extracting(AdminCachePort.FaqData::category)
         .containsExactly(FaqCategory.ALL);
   }

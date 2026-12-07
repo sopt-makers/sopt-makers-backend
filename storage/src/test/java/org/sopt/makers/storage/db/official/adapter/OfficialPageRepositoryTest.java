@@ -10,6 +10,7 @@ import org.sopt.makers.domain.official.faq.*;
 import org.sopt.makers.domain.official.faq.service.FaqService;
 import org.sopt.makers.domain.official.homepage.review.*;
 import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.storage.db.official.entity.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -26,6 +27,20 @@ class OfficialPageRepositoryTest {
   @Autowired private TestEntityManager em;
   @Autowired private FaqRepositoryAdapter faqs;
   @Autowired private HomepageReviewRepositoryAdapter reviews;
+
+  @Test
+  @DisplayName("소식의 출처 타입과 인스타 게시물 ID를 저장하고 조회한다")
+  void persistsNewsTypeAndInstagramPostId() {
+    var entity =
+        em.persistAndFlush(
+            NewsEntity.fromDomain(
+                News.fromInstagramPost(
+                    "소식", "https://example.com", "image", "post-id", Instant.now())));
+    em.clear();
+    var news = em.find(NewsEntity.class, entity.getId()).toDomain();
+    assertThat(news.type()).isEqualTo(NewsType.INSTAGRAM);
+    assertThat(news.instagramPostId()).isEqualTo("post-id");
+  }
 
   @Test
   @DisplayName("FAQ 전체 삭제 시 파트와 카테고리 FAQ를 모두 삭제한다")
@@ -61,7 +76,15 @@ class OfficialPageRepositoryTest {
     var time = Instant.parse("2026-01-01T16:00:00Z");
     var entity =
         em.persistAndFlush(
-            NewsEntity.fromDomain(new News(null, "image", "소식", "link", time, true, null, null)));
+            NewsEntity.fromDomain(
+                News.builder()
+                    .imageUrl("image")
+                    .title("소식")
+                    .link("link")
+                    .publishedAt(time)
+                    .hidden(true)
+                    .type(NewsType.fromLink("link"))
+                    .build()));
     em.clear();
     var news = em.find(NewsEntity.class, entity.getId()).toDomain();
     assertThat(news.publishedAt()).isEqualTo(time);

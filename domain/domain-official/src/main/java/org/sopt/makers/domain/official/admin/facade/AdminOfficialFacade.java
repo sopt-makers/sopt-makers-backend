@@ -20,12 +20,15 @@ import org.sopt.makers.domain.official.faq.service.FaqService;
 import org.sopt.makers.domain.official.generation.BrandingColor;
 import org.sopt.makers.domain.official.generation.Generation;
 import org.sopt.makers.domain.official.generation.service.GenerationService;
+import org.sopt.makers.domain.official.homepage.review.HomepageReview;
 import org.sopt.makers.domain.official.homepage.review.HomepageReviewType;
 import org.sopt.makers.domain.official.homepage.review.service.HomepageReviewService;
 import org.sopt.makers.domain.official.member.Member;
 import org.sopt.makers.domain.official.member.MemberRole;
 import org.sopt.makers.domain.official.member.SnsLinks;
 import org.sopt.makers.domain.official.member.service.MemberService;
+import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.domain.official.news.service.NewsService;
 import org.sopt.makers.domain.official.part.service.PartService;
 import org.sopt.makers.domain.official.recruit.RecruitPartInfo;
@@ -165,7 +168,8 @@ public class AdminOfficialFacade {
                         n.title(),
                         n.link(),
                         adminFileStoragePort.generatePresignedUrl(
-                            n.imageFileName(), request.generationId() + "/news/"));
+                            n.imageFileName(), request.generationId() + "/news/"),
+                        n.type());
                   })
               .toList();
     }
@@ -210,7 +214,8 @@ public class AdminOfficialFacade {
                           new NewsService.BulkCreateNewsCommand.NewsData(
                               n.title(),
                               n.link(),
-                              adminFileStoragePort.getOriginalUrl(n.imageUrl())))
+                              adminFileStoragePort.getOriginalUrl(n.imageUrl()),
+                              n.type()))
                   .toList()));
     }
 
@@ -390,7 +395,7 @@ public class AdminOfficialFacade {
                     return new Member(
                         null,
                         generationId,
-                        org.sopt.makers.domain.official.member.MemberRole.fromString(m.role()),
+                        MemberRole.fromString(m.role()),
                         m.name(),
                         m.affiliation(),
                         m.introduction(),
@@ -615,7 +620,11 @@ public class AdminOfficialFacade {
       String homeHeaderImageFileName,
       List<NewsFileRequest> news,
       List<ReviewRequest> reviews) {
-    public record NewsFileRequest(String title, String link, String imageFileName) {}
+    public record NewsFileRequest(String title, String link, String imageFileName, NewsType type) {
+      public NewsFileRequest(String title, String link, String imageFileName) {
+        this(title, link, imageFileName, null);
+      }
+    }
 
     public record ReviewRequest(
         String title, String content, String authorInfo, HomepageReviewType type) {}
@@ -678,7 +687,7 @@ public class AdminOfficialFacade {
       List<RecruitPartInfo> partInfos,
       List<RecruitPartIntroduction> recruitPartIntroductions,
       List<Faq> faqs,
-      List<org.sopt.makers.domain.official.news.News> news,
-      List<org.sopt.makers.domain.official.homepage.review.HomepageReview> reviews,
+      List<News> news,
+      List<HomepageReview> reviews,
       List<Faq> categoryFaqs) {}
 }

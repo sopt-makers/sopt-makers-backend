@@ -111,6 +111,8 @@ CREATE TABLE faq
 
 CREATE TABLE main_news
 (
+    type VARCHAR(20) NOT NULL CHECK (type IN ('BLOG', 'INSTAGRAM', 'OTHER')),
+    instagram_post_id VARCHAR(255) UNIQUE,
     published_at TIMESTAMP WITH TIME ZONE,
     hidden BOOLEAN NOT NULL DEFAULT FALSE,
     id         INT          NOT NULL GENERATED ALWAYS AS IDENTITY,

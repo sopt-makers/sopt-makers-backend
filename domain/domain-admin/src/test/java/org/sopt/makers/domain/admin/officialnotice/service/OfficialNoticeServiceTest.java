@@ -14,6 +14,8 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
@@ -127,8 +130,7 @@ class OfficialNoticeServiceTest {
     assertThat(sent.getValue().content().category()).isEqualTo(AlarmCategory.OFFICIAL_NOTICE);
     assertThat(sent.getValue().target().targetIds()).containsExactly("1", "2");
     assertThat(sent.getValue().target().generation()).isEqualTo(CURRENT_GENERATION);
-    verify(targetResolver)
-        .resolveTargetIds(any(), org.mockito.ArgumentMatchers.eq(CURRENT_GENERATION));
+    verify(targetResolver).resolveTargetIds(any(), ArgumentMatchers.eq(CURRENT_GENERATION));
   }
 
   @Test
@@ -212,8 +214,7 @@ class OfficialNoticeServiceTest {
     service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "12:00"));
 
     ArgumentCaptor<Alarm> rescheduled = ArgumentCaptor.forClass(Alarm.class);
-    verify(scheduleSender)
-        .reschedule(rescheduled.capture(), org.mockito.ArgumentMatchers.eq(previous));
+    verify(scheduleSender).reschedule(rescheduled.capture(), ArgumentMatchers.eq(previous));
     assertThat(rescheduled.getValue().content().title()).isEqualTo("새 제목");
     assertThat(rescheduled.getValue().intendedAt()).isEqualTo(NOW.withHour(12));
   }
@@ -388,8 +389,8 @@ class OfficialNoticeServiceTest {
   @DisplayName("이미지가 6장을 넘거나 null이 섞이면 S3를 부르기 전에 400으로 거절한다(작성·수정 모두)")
   void rejectsInvalidImagesBeforeS3() {
     givenNoticeAndAlarm(reserved(NOW.plusHours(1)));
-    List<String> sevenImages = java.util.Collections.nCopies(7, "new.png");
-    List<String> withNull = java.util.Arrays.asList("new.png", null);
+    List<String> sevenImages = Collections.nCopies(7, "new.png");
+    List<String> withNull = Arrays.asList("new.png", null);
 
     assertFailure(
         () -> service.updateNotice(NOTICE_ID, updateWithImages(sevenImages)),

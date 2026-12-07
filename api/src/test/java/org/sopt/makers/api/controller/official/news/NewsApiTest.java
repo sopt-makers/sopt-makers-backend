@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import org.sopt.makers.api.common.security.authentication.CustomAuthentication;
 import org.sopt.makers.api.common.security.filter.*;
 import org.sopt.makers.api.common.security.jwt.JwtAccessTokenService;
 import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.domain.official.news.service.NewsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.*;
@@ -71,6 +73,32 @@ class NewsApiTest {
   }
 
   @Test
+  @DisplayName("JSON과 멀티파트 등록 요청에서 명시한 출처 타입을 서비스에 전달한다")
+  void forwardsExplicitTypeFromJsonAndMultipart() throws Exception {
+    mvc.perform(
+            post(BASE + "/v2")
+                .header("Authorization", "Bearer admin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"imageUrl\":\"image\",\"title\":\"소식\",\"link\":\"https://custom.example\",\"type\":\"BLOG\"}"))
+        .andExpect(status().isCreated());
+    var json = ArgumentCaptor.forClass(NewsService.CreateNewsCommand.class);
+    verify(service).create(json.capture());
+    assertThat(json.getValue().type()).isEqualTo(NewsType.BLOG);
+    mvc.perform(
+            multipart(BASE)
+                .file(image())
+                .param("title", "소식")
+                .param("link", "https://custom.example")
+                .param("type", "INSTAGRAM")
+                .header("Authorization", "Bearer admin"))
+        .andExpect(status().isCreated());
+    var multipart = ArgumentCaptor.forClass(NewsService.CreateNewsWithFileCommand.class);
+    verify(service).createWithFile(multipart.capture());
+    assertThat(multipart.getValue().type()).isEqualTo(NewsType.INSTAGRAM);
+  }
+
+  @Test
   @DisplayName("파일로 소식을 등록하면 업로드 파일을 전달하고 성공 메시지를 반환한다")
   void createsWithFile() throws Exception {
     mvc.perform(
@@ -81,7 +109,7 @@ class NewsApiTest {
                 .header("Authorization", "Bearer admin"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.message").value("최신소식 추가에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     var captor = ArgumentCaptor.forClass(NewsService.CreateNewsWithFileCommand.class);
     verify(service).createWithFile(captor.capture());
     assertThat(captor.getValue().title()).isEqualTo("소식");
@@ -101,7 +129,7 @@ class NewsApiTest {
                 .content(BODY))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.message").value("최신소식 추가에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     verify(service)
         .create(
             new NewsService.CreateNewsCommand(
@@ -119,7 +147,7 @@ class NewsApiTest {
                 .header("Authorization", "Bearer admin"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("최신소식 수정에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     var captor = ArgumentCaptor.forClass(NewsService.EditNewsWithFileCommand.class);
     verify(service).editWithFile(eq(1), captor.capture());
     assertThat(captor.getValue().image().originalFilename()).isEqualTo("news.png");
@@ -157,7 +185,7 @@ class NewsApiTest {
                 .content(BODY))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("최신소식 수정에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     verify(service)
         .edit(
             1,
@@ -175,7 +203,7 @@ class NewsApiTest {
                 .content("{\"id\":1}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("최신소식 삭제에 성공했습니다."))
-        .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.data").value(Matchers.nullValue()));
     verify(service).delete(1);
   }
 
@@ -278,8 +306,13 @@ class NewsApiTest {
   }
 
   private News news() {
-    return new News(
-        1, "https://sopt.org/image.png", "소식", "https://sopt.org/article", null, false, null, null);
+    return News.builder()
+        .id(1)
+        .imageUrl("https://sopt.org/image.png")
+        .title("소식")
+        .link("https://sopt.org/article")
+        .type(NewsType.fromLink("https://sopt.org/article"))
+        .build();
   }
 
   private static Stream<Arguments> routes() {

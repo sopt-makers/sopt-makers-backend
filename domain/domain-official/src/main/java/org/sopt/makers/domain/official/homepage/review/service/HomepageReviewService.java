@@ -4,6 +4,8 @@ import static org.sopt.makers.domain.official.homepage.review.exception.Homepage
 import static org.sopt.makers.domain.official.homepage.review.exception.HomepageReviewFailure.NOT_FOUND_HOMEPAGE_REVIEW;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.domain.official.homepage.review.HomepageReview;
 import org.sopt.makers.domain.official.homepage.review.HomepageReviewType;
@@ -85,12 +87,11 @@ public class HomepageReviewService {
   }
 
   public void validateMaxCountPerType(List<HomepageReviewType> types) {
-    java.util.Map<HomepageReviewType, Long> counts =
+    Map<HomepageReviewType, Long> counts =
         types.stream()
             .collect(
-                java.util.stream.Collectors.groupingBy(
-                    t -> t == null ? HomepageReviewType.ACTIVITY : t,
-                    java.util.stream.Collectors.counting()));
+                Collectors.groupingBy(
+                    t -> t == null ? HomepageReviewType.ACTIVITY : t, Collectors.counting()));
     if (counts.values().stream().anyMatch(count -> count > MAX_REVIEW)) {
       throw new HomepageReviewException(EXCEEDED_HOMEPAGE_REVIEW_COUNT);
     }

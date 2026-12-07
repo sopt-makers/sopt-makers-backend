@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.core.type.Part;
 import org.sopt.makers.domain.admin.attendance.Attendance;
@@ -57,8 +58,7 @@ public class LectureService {
         lectureRepositoryPort.save(
             name, part, generation, place, startDate, endDate, attribute, LectureStatus.BEFORE);
 
-    List<Integer> rounds =
-        java.util.stream.IntStream.rangeClosed(1, SUB_LECTURE_MAX_ROUND).boxed().toList();
+    List<Integer> rounds = IntStream.rangeClosed(1, SUB_LECTURE_MAX_ROUND).boxed().toList();
     subLecturePort.saveAll(lecture.id(), rounds);
 
     List<Long> userIds = adminUserActivityPort.findUserIdsByGenerationAndPart(generation, part);

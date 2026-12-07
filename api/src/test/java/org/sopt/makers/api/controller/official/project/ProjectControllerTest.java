@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +27,7 @@ import org.sopt.makers.domain.official.project.Project;
 import org.sopt.makers.domain.official.project.ProjectDetail;
 import org.sopt.makers.domain.official.project.ProjectSearchCondition;
 import org.sopt.makers.domain.official.project.service.ProjectService;
+import org.sopt.makers.domain.official.project.type.ProjectCategory;
 import org.sopt.makers.domain.official.project.type.ProjectLinkType;
 import org.sopt.makers.domain.official.project.type.ProjectMemberRole;
 import org.sopt.makers.domain.official.project.type.ProjectServiceType;
@@ -350,7 +352,7 @@ class ProjectControllerTest {
             1L,
             "프로젝트",
             39,
-            org.sopt.makers.domain.official.project.type.ProjectCategory.APPJAM,
+            ProjectCategory.APPJAM,
             List.of(),
             "소개",
             "상세 설명",
@@ -358,10 +360,7 @@ class ProjectControllerTest {
             "thumbnail",
             false,
             true,
-            List.of(
-                new Project.ProjectLink(
-                    org.sopt.makers.domain.official.project.type.ProjectLinkType.WEBSITE,
-                    "https://sopt.org")));
+            List.of(new Project.ProjectLink(ProjectLinkType.WEBSITE, "https://sopt.org")));
     when(service.getProjects(any(), anyInt(), anyInt()))
         .thenReturn(new ProjectService.ProjectsResult(List.of(project), 25));
     mvc.perform(get(PROJECTS_URL).param("pageNo", "2").param("limit", "10"))
@@ -373,7 +372,7 @@ class ProjectControllerTest {
   @Test
   @DisplayName("프로젝트 상세의 등록 일시는 밀리초와 Z를 포함하고 빈 이미지는 제외한다")
   void detailFormatsDates() throws Exception {
-    var time = java.time.LocalDateTime.of(2026, 1, 2, 3, 4, 5, 123000000);
+    var time = LocalDateTime.of(2026, 1, 2, 3, 4, 5, 123000000);
     when(service.getProjectDetail(1L))
         .thenReturn(
             new ProjectDetail(
@@ -395,11 +394,7 @@ class ProjectControllerTest {
                 time,
                 time,
                 List.of(),
-                List.of(
-                    new ProjectDetail.ProjectMember(
-                        "김솝트",
-                        org.sopt.makers.domain.official.project.type.ProjectMemberRole.SERVER,
-                        "서버"))));
+                List.of(new ProjectDetail.ProjectMember("김솝트", ProjectMemberRole.SERVER, "서버"))));
     mvc.perform(get(PROJECTS_URL + "/1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.uploadedAt").value("2026-01-02T03:04:05.123Z"))

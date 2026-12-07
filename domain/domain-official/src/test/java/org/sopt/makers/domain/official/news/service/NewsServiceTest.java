@@ -3,12 +3,14 @@ package org.sopt.makers.domain.official.news.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+import java.io.ByteArrayInputStream;
 import java.time.*;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.domain.official.news.port.*;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -50,9 +52,50 @@ class NewsServiceTest {
     assertThat(news(2, null, false).publishedDate()).isNull();
   }
 
+  @Test
+  @DisplayName("소식 일괄 교체 시 기존 출처를 유지하고 인스타 수집 소식을 삭제하지 않는다")
+  void bulkReplacementPreservesExplicitAndCollectedTypes() {
+    var blog =
+        News.builder()
+            .id(1)
+            .imageUrl("image")
+            .title("blog")
+            .link("https://custom.example")
+            .type(NewsType.BLOG)
+            .build();
+    var collected =
+        News.builder()
+            .id(2)
+            .imageUrl("image")
+            .title("instagram")
+            .link("https://instagram.com/p/1")
+            .type(NewsType.INSTAGRAM)
+            .instagramPostId("post-id")
+            .build();
+    when(port.findAll()).thenReturn(List.of(blog, collected));
+    when(port.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    var result =
+        service.replaceAll(
+            new NewsService.BulkCreateNewsCommand(
+                List.of(
+                    new NewsService.BulkCreateNewsCommand.NewsData(
+                        "edited", blog.link(), "image"))));
+    assertThat(result.getFirst().type()).isEqualTo(NewsType.BLOG);
+    verify(port, never()).delete(collected);
+    verify(port, never()).deleteAll();
+  }
+
   private News news(int id, Instant time, boolean hidden) {
-    return new News(
-        id, "image", "소식", "link", time, hidden, LocalDateTime.of(2026, 1, 1, 0, 0), null);
+    return News.builder()
+        .id(id)
+        .imageUrl("image")
+        .title("소식")
+        .link("link")
+        .publishedAt(time)
+        .hidden(hidden)
+        .createdAt(LocalDateTime.of(2026, 1, 1, 0, 0))
+        .type(NewsType.fromLink("link"))
+        .build();
   }
 
   @Test
@@ -95,7 +138,7 @@ class NewsServiceTest {
   void replacesImageFile() {
     var file =
         new NewsFileStoragePort.UploadFile(
-            "new.png", "image/png", 1, new java.io.ByteArrayInputStream(new byte[] {1}));
+            "new.png", "image/png", 1, new ByteArrayInputStream(new byte[] {1}));
     when(port.findById(1)).thenReturn(Optional.of(news(1, null, false)));
     when(files.upload(file, "news/")).thenReturn("new-image");
     when(port.save(any())).thenAnswer(inv -> inv.getArgument(0));

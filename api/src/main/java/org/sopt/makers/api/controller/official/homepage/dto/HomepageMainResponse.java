@@ -3,10 +3,12 @@ package org.sopt.makers.api.controller.official.homepage.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.sopt.makers.domain.official.faq.Faq;
+import org.sopt.makers.domain.official.generation.Generation;
 import org.sopt.makers.domain.official.homepage.facade.HomepageFacade;
 import org.sopt.makers.domain.official.homepage.review.HomepageReview;
 import org.sopt.makers.domain.official.homepage.review.HomepageReviewType;
 import org.sopt.makers.domain.official.news.News;
+import org.sopt.makers.domain.official.news.NewsType;
 import org.sopt.makers.domain.official.recruit.RecruitPart;
 import org.sopt.makers.domain.official.recruit.RecruitPartInfo;
 import org.sopt.makers.domain.official.recruitment.Recruitment;
@@ -46,8 +48,7 @@ public record HomepageMainResponse(
       String lightModeKeyColor,
       String lightModeTextColor) {
 
-    public static BrandingColor from(
-        org.sopt.makers.domain.official.generation.Generation generation) {
+    public static BrandingColor from(Generation generation) {
       if (generation.brandingColor() == null) {
         return null;
       }
@@ -74,11 +75,12 @@ public record HomepageMainResponse(
     }
   }
 
-  public record LatestNews(int id, String title, String image, String link, String publishedDate) {
+  public record LatestNews(
+      int id, String title, String image, String link, String publishedDate, NewsType type) {
 
     public static LatestNews from(News news) {
       return new LatestNews(
-          news.id(), news.title(), news.imageUrl(), news.link(), news.publishedDate());
+          news.id(), news.title(), news.imageUrl(), news.link(), news.publishedDate(), news.type());
     }
   }
 

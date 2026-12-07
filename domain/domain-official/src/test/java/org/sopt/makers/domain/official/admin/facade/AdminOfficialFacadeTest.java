@@ -3,6 +3,7 @@ package org.sopt.makers.domain.official.admin.facade;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -113,7 +114,7 @@ class AdminOfficialFacadeTest {
   @DisplayName("후기가 유형별 최대 개수를 넘으면 캐시를 저장하지 않는다")
   void rejectsTooManyReviewsBeforeCaching() {
     var review = new AdminOfficialFacade.AddHomeRequest.ReviewRequest("후기", "내용", "작성자", null);
-    var entries = java.util.Collections.nCopies(8, review);
+    var entries = Collections.nCopies(8, review);
     var realReviews = new HomepageReviewService(mock(HomepageReviewRepositoryPort.class));
     assertThatThrownBy(
             () ->

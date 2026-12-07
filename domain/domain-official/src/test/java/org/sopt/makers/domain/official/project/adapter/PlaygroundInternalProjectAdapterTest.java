@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.sopt.makers.domain.official.project.Project;
 import org.sopt.makers.domain.official.project.ProjectDetail;
 import org.sopt.makers.domain.playground.project.port.OfficialProjectPort;
@@ -62,14 +63,14 @@ class PlaygroundInternalProjectAdapterTest {
   @Test
   @DisplayName("같은 이름의 프로젝트는 첫 번째 항목만 조회한다")
   void removesDuplicateNames() {
-    var port = org.mockito.Mockito.mock(OfficialProjectPort.class);
+    var port = Mockito.mock(OfficialProjectPort.class);
     var first =
         new OfficialProjectPort.OfficialProjectInfo(
             1L, "프로젝트", 39, "APPJAM", List.of(), "소개", "상세", null, null, false, true, List.of());
     var second =
         new OfficialProjectPort.OfficialProjectInfo(
             2L, "프로젝트", 38, "APPJAM", List.of(), null, null, null, null, false, true, List.of());
-    org.mockito.Mockito.when(port.fetchAll()).thenReturn(List.of(first, second));
+    Mockito.when(port.fetchAll()).thenReturn(List.of(first, second));
     assertThat(new PlaygroundInternalProjectAdapter(port).fetchAll())
         .extracting(Project::id)
         .containsExactly(1L);

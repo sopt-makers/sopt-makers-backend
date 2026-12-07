@@ -3,6 +3,7 @@ package org.sopt.makers.domain.official.admin.port;
 import java.util.List;
 import org.sopt.makers.domain.official.faq.FaqCategory;
 import org.sopt.makers.domain.official.homepage.review.HomepageReviewType;
+import org.sopt.makers.domain.official.news.NewsType;
 
 public interface AdminCachePort {
 
@@ -70,7 +71,11 @@ public interface AdminCachePort {
       String interviewEndTime,
       String finalResultTime) {}
 
-  record NewsData(String title, String link, String imageUrl) {}
+  record NewsData(String title, String link, String imageUrl, NewsType type) {
+    public NewsData(String title, String link, String imageUrl) {
+      this(title, link, imageUrl, null);
+    }
+  }
 
   record ReviewData(String title, String content, String authorInfo, HomepageReviewType type) {}
 

@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.sopt.makers.domain.official.homepage.review.HomepageReviewType.*;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.sopt.makers.domain.official.homepage.review.*;
 import org.sopt.makers.domain.official.homepage.review.exception.HomepageReviewException;
 import org.sopt.makers.domain.official.homepage.review.port.HomepageReviewRepositoryPort;
@@ -149,7 +151,7 @@ class HomepageReviewServiceTest {
                     "활동", "내용", "작성자", null),
                 new HomepageReviewService.BulkCreateHomepageReviewsCommand.ReviewData(
                     "지원", "내용", "작성자", RECRUITING))));
-    org.mockito.ArgumentCaptor<List<HomepageReview>> captor = org.mockito.ArgumentCaptor.captor();
+    ArgumentCaptor<List<HomepageReview>> captor = ArgumentCaptor.captor();
     verify(port).saveAll(captor.capture());
     assertThat(captor.getValue())
         .extracting(HomepageReview::type)
@@ -166,7 +168,7 @@ class HomepageReviewServiceTest {
             () ->
                 service.createAll(
                     new HomepageReviewService.BulkCreateHomepageReviewsCommand(
-                        java.util.Collections.nCopies(8, entry))))
+                        Collections.nCopies(8, entry))))
         .isInstanceOf(HomepageReviewException.class);
     verify(port, never()).saveAll(any());
   }
