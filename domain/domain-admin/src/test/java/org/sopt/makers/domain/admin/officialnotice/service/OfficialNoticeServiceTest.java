@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -23,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
@@ -140,7 +141,7 @@ class OfficialNoticeServiceTest {
     assertThat(sent.getValue().content().category()).isEqualTo(AlarmCategory.OFFICIAL_NOTICE);
     assertThat(sent.getValue().target().targetIds()).containsExactly("1", "2");
     assertThat(sent.getValue().target().generation()).isEqualTo(CURRENT_GENERATION);
-    verify(targetResolver).resolveTargetIds(any(), ArgumentMatchers.eq(CURRENT_GENERATION));
+    verify(targetResolver).resolveTargetIds(any(), eq(CURRENT_GENERATION));
   }
 
   @Test
@@ -228,7 +229,7 @@ class OfficialNoticeServiceTest {
     service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "12:00"), ADMIN_ID);
 
     ArgumentCaptor<Alarm> rescheduled = ArgumentCaptor.forClass(Alarm.class);
-    verify(scheduleSender).reschedule(rescheduled.capture(), ArgumentMatchers.eq(previous));
+    verify(scheduleSender).reschedule(rescheduled.capture(), eq(previous));
     assertThat(rescheduled.getValue().content().title()).isEqualTo("새 제목");
     assertThat(rescheduled.getValue().intendedAt()).isEqualTo(NOW.withHour(12));
   }
@@ -331,7 +332,7 @@ class OfficialNoticeServiceTest {
     givenNoticeAndAlarm(reserved(outsideWindow));
 
     service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "22:00"), ADMIN_ID);
-    verify(scheduleSender).reschedule(any(), org.mockito.ArgumentMatchers.eq(outsideWindow));
+    verify(scheduleSender).reschedule(any(), eq(outsideWindow));
 
     assertFailure(
         () -> service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "21:00"), ADMIN_ID),
@@ -350,7 +351,7 @@ class OfficialNoticeServiceTest {
     givenNoticeAndAlarm(notice("제목", 1L, 1L), reserved(NOW.plusHours(1)));
     service.updateNotice(NOTICE_ID, update("새 제목", null, null), ADMIN_ID);
     ArgumentCaptor<OfficialNotice> updated = ArgumentCaptor.forClass(OfficialNotice.class);
-    verify(noticePort, org.mockito.Mockito.times(2)).save(updated.capture());
+    verify(noticePort, times(2)).save(updated.capture());
     assertThat(updated.getValue().createdBy()).isEqualTo(1L);
     assertThat(updated.getValue().updatedBy()).isEqualTo(ADMIN_ID);
   }
@@ -395,12 +396,35 @@ class OfficialNoticeServiceTest {
   }
 
   @Test
+  @DisplayName("CSV 대상은 중복 id를 거른 뒤 저장해 대상 인원이 부풀지 않는다")
+  void deduplicatesCsvTargets() {
+    service.createNotice(
+        new CreateNoticeCommand(
+            AlarmType.INSTANT,
+            "제목",
+            "본문",
+            AlarmTargetType.CSV,
+            null,
+            null,
+            List.of("1", "2", "1"),
+            AlarmLinkType.NONE,
+            null,
+            List.of(),
+            null,
+            null),
+        ADMIN_ID);
+
+    ArgumentCaptor<AlarmTarget> target = ArgumentCaptor.forClass(AlarmTarget.class);
+    verify(targetResolver).resolveTargetIds(target.capture(), anyInt());
+    assertThat(target.getValue().targetIds()).containsExactly("1", "2");
+  }
+
+  @Test
   @DisplayName("대상 인원: 활동 회원은 현재 기수로 세고(파트를 비우면 전체), 전체 발송은 null, CSV는 거절한다")
   void countsTargets() {
     assertThat(service.getTargetCount(AlarmTargetType.ACTIVE, null)).isEqualTo(2);
     ArgumentCaptor<AlarmTarget> target = ArgumentCaptor.forClass(AlarmTarget.class);
-    verify(targetResolver)
-        .resolveTargetIds(target.capture(), org.mockito.ArgumentMatchers.eq(CURRENT_GENERATION));
+    verify(targetResolver).resolveTargetIds(target.capture(), eq(CURRENT_GENERATION));
     assertThat(target.getValue().targetPart()).isEqualTo(AlarmTargetPart.ALL);
     assertThat(target.getValue().generation()).isEqualTo(CURRENT_GENERATION);
 

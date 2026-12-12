@@ -29,8 +29,7 @@ public sealed interface AdminOfficialNoticeResponse
   String SEND_AT_DESCRIPTION =
       "push가 발송 완료를 알려 온 시각. status가 COMPLETED인데 null이면 발송 확인이 안 된 것이다(콜백 지연·실패, push 거절 등)";
   String TARGET_COUNT_DESCRIPTION = "발송 대상 인원(저장한 대상 수). 전체 발송(ALL)은 서버가 수신자 수를 정할 수 없어 null";
-  String EDITED_AFTER_SEND_DESCRIPTION =
-      "첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt). 리마인드는 수정으로 보지 않는다";
+  String EDITED_AFTER_SEND_DESCRIPTION = "첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt)";
 
   /**
    * @param id 공지 ID
@@ -74,10 +73,11 @@ public sealed interface AdminOfficialNoticeResponse
       LocalDateTime intendedAt,
       @Schema(description = SEND_AT_DESCRIPTION) LocalDateTime sendAt,
       @Schema(description = EDITED_AFTER_SEND_DESCRIPTION) boolean editedAfterSend,
-      @Schema(description = "작성한 관리자. 이관한 공지나 지워진 계정이면 null") NoticeAdmin createdBy,
+      @Schema(description = "작성한 관리자. 작성자를 기록하기 전에 만든 공지나 지워진 계정이면 null") NoticeAdmin createdBy,
       @Schema(
               description =
-                  "마지막으로 내용을 수정한 관리자. 작성 때는 작성자와 같다. 이관한 공지나 지워진 계정이면 null."
+                  "마지막으로 수정한 관리자(발송 전 공지의 일시만 바꾼 경우 포함). 작성 때는 작성자와 같다."
+                      + " 작성자를 기록하기 전에 만든 공지나 지워진 계정이면 null."
                       + " 수정 이력이 있는지는 updatedAt != createdAt으로 판단한다(작성 때 둘은 같은 값이다)")
           NoticeAdmin updatedBy,
       LocalDateTime createdAt,

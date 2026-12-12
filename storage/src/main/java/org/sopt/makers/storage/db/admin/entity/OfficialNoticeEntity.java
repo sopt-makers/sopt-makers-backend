@@ -74,11 +74,11 @@ public class OfficialNoticeEntity {
   @Column(name = "deleted_at")
   private LocalDateTime deletedAt;
 
-  /** 작성한 관리자 id(admin.admin_id). 계정이 지워져도 공지는 남아야 해서 FK가 없다. 이관한 공지는 null. */
+  /** 작성한 관리자 id(admin.admin_id). 작성자를 기록하기 전에 만든 공지는 null. FK는 없다(V7 주석). */
   @Column(name = "created_by", updatable = false)
   private Long createdBy;
 
-  /** 마지막으로 내용을 수정한 관리자 id. 작성 때는 작성자와 같다. */
+  /** 마지막으로 수정한 관리자 id(발송 전 공지의 일시만 바꾼 경우 포함). 작성 때는 작성자와 같다. */
   @Column(name = "updated_by")
   private Long updatedBy;
 

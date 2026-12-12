@@ -11,8 +11,8 @@ import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailu
  * 임원진 공식 공지. 앱 알림함에서 눌렀을 때 보이는 본문과 이미지다. 발송 정보(대상, 시각, 푸시 문구)는 alarms가 notice_id로 참조한다.
  *
  * @param imageUrls 보여줄 순서대로. DB에는 display_order 1부터 저장한다
- * @param createdBy 작성한 관리자 id(admin.admin_id). 이관한 공지는 null
- * @param updatedBy 마지막으로 내용을 수정한 관리자 id. 작성 때는 작성자와 같다
+ * @param createdBy 작성한 관리자 id(admin.admin_id). 작성자를 기록하기 전에 만든 공지는 null
+ * @param updatedBy 마지막으로 수정한 관리자 id(발송 전 공지의 일시만 바꾼 경우 포함). 작성 때는 작성자와 같다
  */
 public record OfficialNotice(
     Long id,

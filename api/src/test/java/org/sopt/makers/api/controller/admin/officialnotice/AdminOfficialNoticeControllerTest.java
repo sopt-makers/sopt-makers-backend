@@ -1,5 +1,6 @@
 package org.sopt.makers.api.controller.admin.officialnotice;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -109,6 +110,7 @@ class AdminOfficialNoticeControllerTest {
   @DisplayName("대상 인원은 targetCount로 내려주고, 전체 발송은 null이다")
   void getsTargetCount() throws Exception {
     when(service.getTargetCount(AlarmTargetType.ACTIVE, AlarmTargetPart.SERVER)).thenReturn(24);
+    // Mockito는 Integer 반환에 0을 돌려주므로 null을 명시한다
     when(service.getTargetCount(AlarmTargetType.ALL, null)).thenReturn(null);
 
     mvc.perform(get(BASE + "/target-count").param("targetType", "ACTIVE").param("part", "SERVER"))
@@ -117,7 +119,7 @@ class AdminOfficialNoticeControllerTest {
         .andExpect(jsonPath("$.data.targetCount").value(24));
     mvc.perform(get(BASE + "/target-count").param("targetType", "ALL"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.targetCount").isEmpty());
+        .andExpect(jsonPath("$.data.targetCount").value(nullValue()));
   }
 
   @Test
@@ -177,11 +179,11 @@ class AdminOfficialNoticeControllerTest {
         .andExpect(jsonPath("$.data.images[1].url").value("b.png"))
         .andExpect(jsonPath("$.data.images[1].displayOrder").value(2))
         .andExpect(jsonPath("$.data.intendedAt").value("2030-01-01T11:00:00"))
-        .andExpect(jsonPath("$.data.targetCount").isEmpty())
+        .andExpect(jsonPath("$.data.targetCount").value(nullValue()))
         .andExpect(jsonPath("$.data.editedAfterSend").value(false))
         .andExpect(jsonPath("$.data.createdBy.id").value(21))
         .andExpect(jsonPath("$.data.createdBy.name").value("메이커스"))
-        .andExpect(jsonPath("$.data.updatedBy").isEmpty());
+        .andExpect(jsonPath("$.data.updatedBy").value(nullValue()));
 
     when(service.getNotices(null, null, 0, 20))
         .thenReturn(

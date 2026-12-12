@@ -7,7 +7,6 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -160,8 +159,8 @@ public class OfficialNoticeService {
   }
 
   /**
-   * status는 조회 시각 기준이다. 예약 시각이 지난 예약은 상태 콜백이 없어도 COMPLETED로 준다. 작성자·수정자는 이관한 공지(null)나 지워진 계정이면
-   * null이다.
+   * status는 조회 시각 기준이다. 예약 시각이 지난 예약은 상태 콜백이 없어도 COMPLETED로 준다. 작성자·수정자는 작성자를 기록하기 전에 만든 공지나 지워진
+   * 계정이면 null이다.
    */
   public NoticeDetailView getNotice(long noticeId) {
     OfficialNotice notice = findNotice(noticeId);
@@ -236,12 +235,8 @@ public class OfficialNoticeService {
     }
 
     // 수정 폼이 기존 일시를 그대로 보내도 변경으로 보지 않는다(기존 예약이 예약 가능 시간 밖이어도 그대로 둔다).
-    // 즉시 발송은 intendedAt에 초가 있어 분 단위로 비교한다.
     Optional<LocalDateTime> requestedAt = parseSchedule(command.postDate(), command.postTime());
-    boolean scheduleChanged =
-        requestedAt
-            .filter(at -> !at.equals(alarm.intendedAt().truncatedTo(ChronoUnit.MINUTES)))
-            .isPresent();
+    boolean scheduleChanged = requestedAt.filter(at -> !at.equals(alarm.intendedAt())).isPresent();
     if (!contentChanged && !scheduleChanged) {
       return;
     }
@@ -430,7 +425,8 @@ public class OfficialNoticeService {
         case ACTIVE ->
             AlarmTarget.partialForActive(
                 generation, Objects.nonNull(part) ? part : AlarmTargetPart.ALL, null);
-        case CSV -> AlarmTarget.partialForCsv(generation, targetList);
+          // 같은 id가 여러 번 와도 push는 한 번만 보낸다. 대상 인원(targetCount)이 부풀지 않게 저장할 때 거른다.
+        case CSV -> AlarmTarget.partialForCsv(generation, targetList.stream().distinct().toList());
       };
     }
   }
@@ -483,8 +479,8 @@ public class OfficialNoticeService {
   }
 
   /**
-   * @param createdBy 작성한 관리자. 이관한 공지나 지워진 계정이면 null
-   * @param updatedBy 마지막으로 내용을 수정한 관리자. 작성 때는 작성자와 같다
+   * @param createdBy 작성한 관리자. 작성자를 기록하기 전에 만든 공지나 지워진 계정이면 null
+   * @param updatedBy 마지막으로 수정한 관리자(발송 전 공지의 일시만 바꾼 경우 포함). 작성 때는 작성자와 같다
    */
   public record NoticeDetailView(NoticeView view, NoticeAuthor createdBy, NoticeAuthor updatedBy) {}
 
