@@ -1,11 +1,14 @@
 package org.sopt.makers.api.controller.admin.officialnotice;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.sopt.makers.api.controller.admin.officialnotice.dto.AdminOfficialNoticeRequest;
 import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.admin.alarm.AlarmStatus;
+import org.sopt.makers.domain.admin.alarm.AlarmTargetPart;
+import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 
@@ -27,12 +30,18 @@ public interface AdminOfficialNoticeApi {
   @Operation(
       summary = "공지 작성·발송",
       description =
-          "sendType이 INSTANT면 즉시 발송, RESERVED면 postDate·postTime에 예약 발송한다. 응답 id는 공지 ID다.",
+          """
+          sendType이 INSTANT면 즉시 발송, RESERVED면 postDate·postTime에 예약 발송한다. 응답 id는 공지 ID다.
+          제목은 20자까지. 코드포인트로 센다(😀는 1자, 👨‍👩‍👧처럼 합쳐진 이모지는 여러 자. JS의 [...str].length와 같다).
+          예약 시각은 08:00부터 20:59까지만 받는다(즉시 발송은 제한 없음).""",
       responses = {
         @ApiResponse(responseCode = "201", description = "공지 즉시 발송 성공 / 공지 예약 발송 성공"),
-        @ApiResponse(responseCode = "400", description = "이미지·링크·발송 일시가 올바르지 않거나 발송에 실패했습니다.")
+        @ApiResponse(
+            responseCode = "400",
+            description = "제목 길이·이미지·링크·발송 일시(예약 가능 시간 포함)가 올바르지 않거나 발송에 실패했습니다.")
       })
-  ResponseEntity<BaseResponse<?>> createNotice(AdminOfficialNoticeRequest.CreateRequest request);
+  ResponseEntity<BaseResponse<?>> createNotice(
+      @Parameter(hidden = true) Long adminId, AdminOfficialNoticeRequest.CreateRequest request);
 
   @Operation(
       summary = "공지 목록 조회",
@@ -42,6 +51,18 @@ public interface AdminOfficialNoticeApi {
       responses = {@ApiResponse(responseCode = "200", description = "공지 리스트 조회 성공")})
   ResponseEntity<BaseResponse<?>> getNotices(
       Integer generation, AlarmStatus status, Pageable pageable);
+
+  @Operation(
+      summary = "공지 발송 대상 인원 조회",
+      description =
+          """
+          작성 전 대상 인원을 보여주기 위한 API. 활동 회원(ACTIVE)은 현재 기수의 파트 인원을 센다(part를 비우면 전체 파트).
+          전체 발송(ALL)은 서버가 수신자 수를 정할 수 없어 targetCount가 null이다. CSV는 첨부한 목록의 크기를 쓴다(400).""",
+      responses = {
+        @ApiResponse(responseCode = "200", description = "공지 발송 대상 인원 조회 성공"),
+        @ApiResponse(responseCode = "400", description = "CSV 대상은 인원을 조회하지 않습니다.")
+      })
+  ResponseEntity<BaseResponse<?>> getTargetCount(AlarmTargetType targetType, AlarmTargetPart part);
 
   @Operation(
       summary = "공지 상세 조회",
@@ -56,17 +77,23 @@ public interface AdminOfficialNoticeApi {
       description =
           """
           발송 대상은 바꿀 수 없다.
-          발송 전: 본문·이미지·링크·푸시 문구·발송 일시를 바꾸고 예약을 다시 잡는다.
-          발송 후: 본문·이미지·링크만 바꾼다. 발송 일시를 다른 값으로 보내면 400.
+          발송 전: 본문·이미지·링크·푸시 문구·발송 일시를 바꾸고 예약을 다시 잡는다. 일시를 바꾸면 08:00~20:59만 받는다.
+          발송 후: 본문·이미지·링크만 바꾼다. 발송 일시(postDate·postTime)를 보내면 값과 관계없이 400(NOTICE_ALREADY_SENT).
+          제목은 바꿀 때만 20자 제한을 본다.
+          내용과 일시가 모두 기존과 같으면 아무것도 바꾸지 않는다(수정 시각·수정자 그대로, "수정됨"이 되지 않음).
           발송 1분 전부터는 수정할 수 없다(400). 예약 시각이 지나면 발송 후로 본다.
           imageUrls는 최종 목록이다. 빠진 이미지의 S3 파일은 지우지 않는다.""",
       responses = {
         @ApiResponse(responseCode = "200", description = "공지 수정 성공"),
-        @ApiResponse(responseCode = "400", description = "이미 발송된 공지의 일시 변경, 발송 1분 전 수정, 1분 안쪽 예약"),
+        @ApiResponse(
+            responseCode = "400",
+            description = "이미 발송된 공지에 일시 포함, 발송 1분 전 수정, 1분 안쪽 예약, 예약 가능 시간 밖, 제목 20자 초과"),
         @ApiResponse(responseCode = "404", description = "공지가 존재하지 않습니다.")
       })
   ResponseEntity<BaseResponse<?>> updateNotice(
-      long noticeId, AdminOfficialNoticeRequest.UpdateRequest request);
+      @Parameter(hidden = true) Long adminId,
+      long noticeId,
+      AdminOfficialNoticeRequest.UpdateRequest request);
 
   @Operation(
       summary = "공지 삭제",

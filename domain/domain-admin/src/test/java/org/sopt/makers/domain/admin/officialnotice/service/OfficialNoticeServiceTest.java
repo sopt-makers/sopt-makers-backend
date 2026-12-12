@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -23,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
@@ -39,6 +40,9 @@ import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleDeleterPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleSenderPort;
 import org.sopt.makers.domain.admin.alarm.service.AlarmTargetResolver;
+import org.sopt.makers.domain.admin.auth.AdminAccount;
+import org.sopt.makers.domain.admin.auth.AdminAccountType;
+import org.sopt.makers.domain.admin.auth.port.AdminAccountRepositoryPort;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
@@ -53,6 +57,7 @@ class OfficialNoticeServiceTest {
   private static final int CURRENT_GENERATION = 37;
   private static final long NOTICE_ID = 7L;
   private static final long ALARM_ID = 20L;
+  private static final long ADMIN_ID = 21L;
 
   private final OfficialNoticeRepositoryPort noticePort = mock(OfficialNoticeRepositoryPort.class);
   private final OfficialNoticeImageService imageService = mock(OfficialNoticeImageService.class);
@@ -61,6 +66,7 @@ class OfficialNoticeServiceTest {
   private final AlarmInstantSenderPort instantSender = mock(AlarmInstantSenderPort.class);
   private final AlarmScheduleSenderPort scheduleSender = mock(AlarmScheduleSenderPort.class);
   private final AlarmScheduleDeleterPort scheduleDeleter = mock(AlarmScheduleDeleterPort.class);
+  private final AdminAccountRepositoryPort adminPort = mock(AdminAccountRepositoryPort.class);
   private final OfficialNoticeService service =
       new OfficialNoticeService(
           noticePort,
@@ -70,6 +76,7 @@ class OfficialNoticeServiceTest {
           instantSender,
           scheduleSender,
           scheduleDeleter,
+          adminPort,
           Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE),
           CURRENT_GENERATION);
 
@@ -92,7 +99,9 @@ class OfficialNoticeServiceTest {
                       n.imageUrls(),
                       null,
                       NOW,
-                      NOW);
+                      NOW,
+                      null,
+                      null);
             });
     when(alarmPort.save(any()))
         .thenAnswer(
@@ -117,7 +126,9 @@ class OfficialNoticeServiceTest {
   @Test
   @DisplayName("즉시 발송은 공지와 발송 정보를 저장한 뒤 noticeId를 실어 보내고 완료로 기록한다")
   void createInstant() {
-    long id = service.createNotice(create(AlarmType.INSTANT, AlarmTargetType.ACTIVE, null, null));
+    long id =
+        service.createNotice(
+            create(AlarmType.INSTANT, AlarmTargetType.ACTIVE, null, null), ADMIN_ID);
 
     assertThat(id).isEqualTo(NOTICE_ID);
     ArgumentCaptor<Alarm> sent = ArgumentCaptor.forClass(Alarm.class);
@@ -130,13 +141,14 @@ class OfficialNoticeServiceTest {
     assertThat(sent.getValue().content().category()).isEqualTo(AlarmCategory.OFFICIAL_NOTICE);
     assertThat(sent.getValue().target().targetIds()).containsExactly("1", "2");
     assertThat(sent.getValue().target().generation()).isEqualTo(CURRENT_GENERATION);
-    verify(targetResolver).resolveTargetIds(any(), ArgumentMatchers.eq(CURRENT_GENERATION));
+    verify(targetResolver).resolveTargetIds(any(), eq(CURRENT_GENERATION));
   }
 
   @Test
   @DisplayName("예약 발송은 저장 뒤 EventBridge 예약을 만든다")
   void createReserved() {
-    service.createNotice(create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-01", "12:30"));
+    service.createNotice(
+        create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-01", "12:30"), ADMIN_ID);
 
     ArgumentCaptor<Alarm> scheduled = ArgumentCaptor.forClass(Alarm.class);
     verify(scheduleSender).send(scheduled.capture());
@@ -165,17 +177,17 @@ class OfficialNoticeServiceTest {
     assertFailure(
         () ->
             service.createNotice(
-                create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-01", "10:01")),
+                create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-01", "10:01"), ADMIN_ID),
         OfficialNoticeFailure.INVALID_NOTICE_SCHEDULE_TIME);
     assertFailure(
         () ->
             service.createNotice(
-                create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-02-30", "10:00")),
+                create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-02-30", "10:00"), ADMIN_ID),
         OfficialNoticeFailure.INVALID_NOTICE_SCHEDULE_FORMAT);
     assertFailure(
         () ->
             service.createNotice(
-                create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-02", null)),
+                create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-02", null), ADMIN_ID),
         OfficialNoticeFailure.INVALID_NOTICE_SEND_TYPE);
     // 일시 검증은 S3를 부르는 이미지 검사보다 먼저다
     verifyNoInteractions(noticePort, scheduleSender, imageService);
@@ -185,7 +197,9 @@ class OfficialNoticeServiceTest {
   @DisplayName("CSV 대상이 비었거나 전체 발송에 파트를 지정하면 거절한다")
   void rejectsInvalidTarget() {
     assertFailure(
-        () -> service.createNotice(create(AlarmType.INSTANT, AlarmTargetType.CSV, null, null)),
+        () ->
+            service.createNotice(
+                create(AlarmType.INSTANT, AlarmTargetType.CSV, null, null), ADMIN_ID),
         OfficialNoticeFailure.INVALID_NOTICE_TARGET);
     CreateNoticeCommand partForAll =
         new CreateNoticeCommand(
@@ -202,7 +216,8 @@ class OfficialNoticeServiceTest {
             null,
             null);
     assertFailure(
-        () -> service.createNotice(partForAll), OfficialNoticeFailure.INVALID_NOTICE_TARGET);
+        () -> service.createNotice(partForAll, ADMIN_ID),
+        OfficialNoticeFailure.INVALID_NOTICE_TARGET);
   }
 
   @Test
@@ -211,10 +226,10 @@ class OfficialNoticeServiceTest {
     LocalDateTime previous = NOW.plusHours(1);
     givenNoticeAndAlarm(reserved(previous));
 
-    service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "12:00"));
+    service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "12:00"), ADMIN_ID);
 
     ArgumentCaptor<Alarm> rescheduled = ArgumentCaptor.forClass(Alarm.class);
-    verify(scheduleSender).reschedule(rescheduled.capture(), ArgumentMatchers.eq(previous));
+    verify(scheduleSender).reschedule(rescheduled.capture(), eq(previous));
     assertThat(rescheduled.getValue().content().title()).isEqualTo("새 제목");
     assertThat(rescheduled.getValue().intendedAt()).isEqualTo(NOW.withHour(12));
   }
@@ -225,26 +240,279 @@ class OfficialNoticeServiceTest {
     Alarm sent = reserved(NOW.minusMinutes(5));
     givenNoticeAndAlarm(sent);
 
-    // 수정 폼이 기존 일시를 그대로 보내도 된다
-    service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "09:55"));
+    service.updateNotice(NOTICE_ID, update("새 제목", null, null), ADMIN_ID);
 
     ArgumentCaptor<OfficialNotice> saved = ArgumentCaptor.forClass(OfficialNotice.class);
     verify(noticePort).save(saved.capture());
     assertThat(saved.getValue().title()).isEqualTo("새 제목");
     assertThat(saved.getValue().updatedAt()).isEqualTo(NOW);
+    assertThat(saved.getValue().updatedBy()).isEqualTo(ADMIN_ID);
     verify(alarmPort, never()).save(any());
     verifyNoInteractions(scheduleSender);
   }
 
   @Test
-  @DisplayName("발송된 공지의 일시를 바꾸면 거절한다")
-  void rejectsScheduleChangeAfterSend() {
+  @DisplayName("발송된 공지에 일시가 오면 값과 관계없이(기존 값, 하나만, 형식 오류) NOTICE_ALREADY_SENT로 거절한다")
+  void rejectsScheduleAfterSend() {
     givenNoticeAndAlarm(reserved(NOW.minusMinutes(5)));
 
     assertFailure(
-        () -> service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-02", "10:00")),
+        () -> service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-02", "10:00"), ADMIN_ID),
+        OfficialNoticeFailure.NOTICE_ALREADY_SENT);
+    assertFailure(
+        () -> service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "09:55"), ADMIN_ID),
+        OfficialNoticeFailure.NOTICE_ALREADY_SENT);
+    assertFailure(
+        () -> service.updateNotice(NOTICE_ID, update("새 제목", null, "10:00"), ADMIN_ID),
+        OfficialNoticeFailure.NOTICE_ALREADY_SENT);
+    assertFailure(
+        () -> service.updateNotice(NOTICE_ID, update("새 제목", "2030-02-30", "10:00"), ADMIN_ID),
         OfficialNoticeFailure.NOTICE_ALREADY_SENT);
     verify(noticePort, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("제목은 코드포인트 20자까지 받는다(이모지 20자는 통과, 21자는 거절)")
+  void limitsTitleLength() {
+    service.createNotice(createWithTitle("가".repeat(20)), ADMIN_ID);
+    service.createNotice(createWithTitle("😀".repeat(20)), ADMIN_ID);
+
+    assertFailure(
+        () -> service.createNotice(createWithTitle("가".repeat(21)), ADMIN_ID),
+        OfficialNoticeFailure.INVALID_NOTICE_TITLE_LENGTH);
+    assertFailure(
+        () -> service.createNotice(createWithTitle("😀".repeat(21)), ADMIN_ID),
+        OfficialNoticeFailure.INVALID_NOTICE_TITLE_LENGTH);
+  }
+
+  @Test
+  @DisplayName("수정은 제목이 바뀐 경우에만 20자를 본다. 제한 전에 만든 긴 제목도 본문은 고칠 수 있다")
+  void checksTitleLengthOnlyWhenChanged() {
+    String longTitle = "가".repeat(30);
+    givenNoticeAndAlarm(notice(longTitle, null, null), reserved(NOW.minusMinutes(5)));
+
+    service.updateNotice(
+        NOTICE_ID,
+        new UpdateNoticeCommand(
+            longTitle, "새 본문", AlarmLinkType.NONE, null, List.of("old.png"), null, null),
+        ADMIN_ID);
+    verify(noticePort).save(any());
+
+    assertFailure(
+        () -> service.updateNotice(NOTICE_ID, update("나".repeat(21), null, null), ADMIN_ID),
+        OfficialNoticeFailure.INVALID_NOTICE_TITLE_LENGTH);
+  }
+
+  @Test
+  @DisplayName("예약 시각은 [08:00, 21:00)만 받는다")
+  void limitsScheduleWindowOnCreate() {
+    service.createNotice(
+        create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-02", "08:00"), ADMIN_ID);
+    service.createNotice(
+        create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-02", "20:59"), ADMIN_ID);
+
+    assertFailure(
+        () ->
+            service.createNotice(
+                create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-02", "07:59"), ADMIN_ID),
+        OfficialNoticeFailure.INVALID_NOTICE_SCHEDULE_TIME_WINDOW);
+    assertFailure(
+        () ->
+            service.createNotice(
+                create(AlarmType.RESERVED, AlarmTargetType.ALL, "2030-01-02", "21:00"), ADMIN_ID),
+        OfficialNoticeFailure.INVALID_NOTICE_SCHEDULE_TIME_WINDOW);
+    // 즉시 발송은 시각 제한이 없다
+    service.createNotice(create(AlarmType.INSTANT, AlarmTargetType.ALL, null, null), ADMIN_ID);
+  }
+
+  @Test
+  @DisplayName("수정은 일시를 바꿀 때만 예약 가능 시간을 본다. 기존 일시를 그대로 보내면 시간 밖이어도 둔다")
+  void limitsScheduleWindowOnlyWhenChanged() {
+    LocalDateTime outsideWindow = LocalDateTime.of(2030, 1, 1, 22, 0);
+    givenNoticeAndAlarm(reserved(outsideWindow));
+
+    service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "22:00"), ADMIN_ID);
+    verify(scheduleSender).reschedule(any(), eq(outsideWindow));
+
+    assertFailure(
+        () -> service.updateNotice(NOTICE_ID, update("새 제목", "2030-01-01", "21:00"), ADMIN_ID),
+        OfficialNoticeFailure.INVALID_NOTICE_SCHEDULE_TIME_WINDOW);
+  }
+
+  @Test
+  @DisplayName("작성은 작성자·수정자를, 수정은 수정자만 요청한 관리자로 남긴다")
+  void recordsAuthors() {
+    service.createNotice(create(AlarmType.INSTANT, AlarmTargetType.ALL, null, null), ADMIN_ID);
+    ArgumentCaptor<OfficialNotice> created = ArgumentCaptor.forClass(OfficialNotice.class);
+    verify(noticePort).save(created.capture());
+    assertThat(created.getValue().createdBy()).isEqualTo(ADMIN_ID);
+    assertThat(created.getValue().updatedBy()).isEqualTo(ADMIN_ID);
+
+    givenNoticeAndAlarm(notice("제목", 1L, 1L), reserved(NOW.plusHours(1)));
+    service.updateNotice(NOTICE_ID, update("새 제목", null, null), ADMIN_ID);
+    ArgumentCaptor<OfficialNotice> updated = ArgumentCaptor.forClass(OfficialNotice.class);
+    verify(noticePort, times(2)).save(updated.capture());
+    assertThat(updated.getValue().createdBy()).isEqualTo(1L);
+    assertThat(updated.getValue().updatedBy()).isEqualTo(ADMIN_ID);
+  }
+
+  @Test
+  @DisplayName("내용과 일시가 모두 같으면 아무것도 쓰지 않는다(발송 전·후 모두). 링크 NONE의 주소와 이미지 null은 저장 기준으로 비교한다")
+  void skipsUnchangedUpdate() {
+    givenNoticeAndAlarm(notice("제목", null, null, List.of()), reserved(NOW.plusHours(1)));
+    service.updateNotice(
+        NOTICE_ID,
+        new UpdateNoticeCommand(
+            "제목", "본문", AlarmLinkType.NONE, "무시되는 주소", null, "2030-01-01", "11:00"),
+        ADMIN_ID);
+
+    givenNoticeAndAlarm(notice("제목", null, null, List.of()), reserved(NOW.minusMinutes(5)));
+    service.updateNotice(
+        NOTICE_ID,
+        new UpdateNoticeCommand("제목", "본문", AlarmLinkType.NONE, null, List.of(), null, null),
+        ADMIN_ID);
+
+    verify(noticePort, never()).save(any());
+    verify(alarmPort, never()).save(any());
+    verifyNoInteractions(scheduleSender, imageService);
+  }
+
+  @Test
+  @DisplayName("발송 전 공지의 일시만 바꿔도 수정 시각·수정자를 남기고 예약을 다시 잡는다")
+  void updatesScheduleOnly() {
+    givenNoticeAndAlarm(notice("제목", null, null, List.of()), reserved(NOW.plusHours(1)));
+
+    service.updateNotice(
+        NOTICE_ID,
+        new UpdateNoticeCommand(
+            "제목", "본문", AlarmLinkType.NONE, null, List.of(), "2030-01-01", "12:00"),
+        ADMIN_ID);
+
+    ArgumentCaptor<OfficialNotice> saved = ArgumentCaptor.forClass(OfficialNotice.class);
+    verify(noticePort).save(saved.capture());
+    assertThat(saved.getValue().updatedBy()).isEqualTo(ADMIN_ID);
+    assertThat(saved.getValue().updatedAt()).isEqualTo(NOW);
+    verify(scheduleSender).reschedule(any(), any());
+  }
+
+  @Test
+  @DisplayName("CSV 대상은 중복 id를 거른 뒤 저장해 대상 인원이 부풀지 않는다")
+  void deduplicatesCsvTargets() {
+    service.createNotice(
+        new CreateNoticeCommand(
+            AlarmType.INSTANT,
+            "제목",
+            "본문",
+            AlarmTargetType.CSV,
+            null,
+            null,
+            List.of("1", "2", "1"),
+            AlarmLinkType.NONE,
+            null,
+            List.of(),
+            null,
+            null),
+        ADMIN_ID);
+
+    ArgumentCaptor<AlarmTarget> target = ArgumentCaptor.forClass(AlarmTarget.class);
+    verify(targetResolver).resolveTargetIds(target.capture(), anyInt());
+    assertThat(target.getValue().targetIds()).containsExactly("1", "2");
+  }
+
+  @Test
+  @DisplayName("대상 인원: 활동 회원은 현재 기수로 세고(파트를 비우면 전체), 전체 발송은 null, CSV는 거절한다")
+  void countsTargets() {
+    assertThat(service.getTargetCount(AlarmTargetType.ACTIVE, null)).isEqualTo(2);
+    ArgumentCaptor<AlarmTarget> target = ArgumentCaptor.forClass(AlarmTarget.class);
+    verify(targetResolver).resolveTargetIds(target.capture(), eq(CURRENT_GENERATION));
+    assertThat(target.getValue().targetPart()).isEqualTo(AlarmTargetPart.ALL);
+    assertThat(target.getValue().generation()).isEqualTo(CURRENT_GENERATION);
+
+    assertThat(service.getTargetCount(AlarmTargetType.ALL, AlarmTargetPart.SERVER)).isNull();
+    assertFailure(
+        () -> service.getTargetCount(AlarmTargetType.CSV, null),
+        OfficialNoticeFailure.INVALID_NOTICE_TARGET_COUNT_TYPE);
+  }
+
+  @Test
+  @DisplayName("상세는 작성자·수정자 이름을 한 번에 읽고, 지워진 계정은 null이다")
+  void getsAuthors() {
+    givenNoticeAndAlarm(notice("제목", 1L, 2L), reserved(NOW.minusMinutes(5)));
+    when(adminPort.findAllByIds(any()))
+        .thenReturn(
+            List.of(new AdminAccount(1L, "a@sopt.org", "pw", "메이커스", AdminAccountType.MAKERS)));
+
+    OfficialNoticeService.NoticeDetailView detail = service.getNotice(NOTICE_ID);
+
+    assertThat(detail.createdBy()).isEqualTo(new OfficialNoticeService.NoticeAuthor(1L, "메이커스"));
+    assertThat(detail.updatedBy()).isNull();
+    verify(adminPort).findAllByIds(List.of(1L, 2L));
+  }
+
+  @Test
+  @DisplayName("이관한 공지(작성자 null)는 계정을 조회하지 않는다")
+  void skipsAuthorLookupWithoutAuthors() {
+    givenNoticeAndAlarm(reserved(NOW.minusMinutes(5)));
+
+    OfficialNoticeService.NoticeDetailView detail = service.getNotice(NOTICE_ID);
+
+    assertThat(detail.createdBy()).isNull();
+    verifyNoInteractions(adminPort);
+  }
+
+  @Test
+  @DisplayName("대상 인원은 저장한 대상 수이고 전체 발송은 null이다. 발송 뒤 수정했으면 editedAfterSend다")
+  void viewsTargetCountAndEditedAfterSend() {
+    Alarm csv =
+        new Alarm(
+            ALARM_ID,
+            AlarmStatus.COMPLETED,
+            AlarmType.INSTANT,
+            AlarmTarget.partialForCsv(CURRENT_GENERATION, List.of("1", "2", "3")),
+            AlarmContent.withoutLink("제목", "본문", AlarmCategory.OFFICIAL_NOTICE),
+            NOW.minusHours(2),
+            NOW.minusHours(2),
+            NOW.minusHours(2),
+            NOTICE_ID);
+    OfficialNotice editedLater =
+        new OfficialNotice(
+            NOTICE_ID,
+            "제목",
+            "본문",
+            AlarmLinkType.NONE,
+            null,
+            List.of(),
+            null,
+            NOW.minusHours(3),
+            NOW.minusHours(1),
+            null,
+            null);
+    OfficialNotice notEdited =
+        new OfficialNotice(
+            NOTICE_ID,
+            "제목",
+            "본문",
+            AlarmLinkType.NONE,
+            null,
+            List.of(),
+            null,
+            NOW.minusHours(3),
+            NOW.minusHours(3),
+            null,
+            null);
+
+    OfficialNoticeService.NoticeView edited =
+        OfficialNoticeService.NoticeView.of(editedLater, csv, NOW);
+    assertThat(edited.targetCount()).isEqualTo(3);
+    assertThat(edited.editedAfterSend()).isTrue();
+    assertThat(OfficialNoticeService.NoticeView.of(notEdited, csv, NOW).editedAfterSend())
+        .isFalse();
+
+    // 예약 시각 전이면 수정해도 발송 뒤 수정이 아니다. 전체 발송의 대상 인원은 null이다
+    OfficialNoticeService.NoticeView waiting =
+        OfficialNoticeService.NoticeView.of(editedLater, reserved(NOW.plusHours(1)), NOW);
+    assertThat(waiting.editedAfterSend()).isFalse();
+    assertThat(waiting.targetCount()).isNull();
   }
 
   @Test
@@ -253,7 +521,7 @@ class OfficialNoticeServiceTest {
     givenNoticeAndAlarm(reserved(NOW.plusSeconds(30)));
 
     assertFailure(
-        () -> service.updateNotice(NOTICE_ID, update("새 제목", null, null)),
+        () -> service.updateNotice(NOTICE_ID, update("새 제목", null, null), ADMIN_ID),
         OfficialNoticeFailure.NOTICE_SENDING_SOON);
     assertFailure(() -> service.deleteNotice(NOTICE_ID), OfficialNoticeFailure.NOTICE_SENDING_SOON);
     // 잠금을 쥔 채로 S3를 부르지 않는다
@@ -292,7 +560,7 @@ class OfficialNoticeServiceTest {
   void getNoticeStatusAtNow() {
     givenNoticeAndAlarm(reserved(NOW.minusMinutes(5)));
 
-    assertThat(service.getNotice(NOTICE_ID).status()).isEqualTo(AlarmStatus.COMPLETED);
+    assertThat(service.getNotice(NOTICE_ID).view().status()).isEqualTo(AlarmStatus.COMPLETED);
   }
 
   @Test
@@ -300,25 +568,17 @@ class OfficialNoticeServiceTest {
   void passesAttachedImagesToValidation() {
     givenNoticeAndAlarm(reserved(NOW.plusHours(1)));
 
-    service.updateNotice(NOTICE_ID, update("새 제목", null, null));
+    service.updateNotice(NOTICE_ID, update("새 제목", null, null), ADMIN_ID);
 
     verify(imageService).validate(List.of("new.png"), List.of("old.png"));
   }
 
   private void givenNoticeAndAlarm(Alarm alarm) {
-    when(noticePort.findActiveById(NOTICE_ID))
-        .thenReturn(
-            Optional.of(
-                new OfficialNotice(
-                    NOTICE_ID,
-                    "제목",
-                    "본문",
-                    AlarmLinkType.NONE,
-                    null,
-                    List.of("old.png"),
-                    null,
-                    NOW.minusDays(1),
-                    NOW.minusDays(1))));
+    givenNoticeAndAlarm(notice("제목", null, null), alarm);
+  }
+
+  private void givenNoticeAndAlarm(OfficialNotice notice, Alarm alarm) {
+    when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.of(notice));
     when(alarmPort.findByNoticeId(NOTICE_ID)).thenReturn(Optional.of(alarm));
     when(alarmPort.findByNoticeIdForUpdate(NOTICE_ID)).thenReturn(Optional.of(alarm));
   }
@@ -334,6 +594,42 @@ class OfficialNoticeServiceTest {
         null,
         NOW.minusDays(1),
         NOTICE_ID);
+  }
+
+  private static OfficialNotice notice(String title, Long createdBy, Long updatedBy) {
+    return notice(title, createdBy, updatedBy, List.of("old.png"));
+  }
+
+  private static OfficialNotice notice(
+      String title, Long createdBy, Long updatedBy, List<String> imageUrls) {
+    return new OfficialNotice(
+        NOTICE_ID,
+        title,
+        "본문",
+        AlarmLinkType.NONE,
+        null,
+        imageUrls,
+        null,
+        NOW.minusDays(1),
+        NOW.minusDays(1),
+        createdBy,
+        updatedBy);
+  }
+
+  private static CreateNoticeCommand createWithTitle(String title) {
+    return new CreateNoticeCommand(
+        AlarmType.INSTANT,
+        title,
+        "본문",
+        AlarmTargetType.ALL,
+        null,
+        null,
+        null,
+        AlarmLinkType.NONE,
+        null,
+        List.of(),
+        null,
+        null);
   }
 
   private static CreateNoticeCommand create(
@@ -393,16 +689,16 @@ class OfficialNoticeServiceTest {
     List<String> withNull = Arrays.asList("new.png", null);
 
     assertFailure(
-        () -> service.updateNotice(NOTICE_ID, updateWithImages(sevenImages)),
+        () -> service.updateNotice(NOTICE_ID, updateWithImages(sevenImages), ADMIN_ID),
         OfficialNoticeFailure.INVALID_NOTICE_IMAGE_COUNT);
     assertFailure(
-        () -> service.updateNotice(NOTICE_ID, updateWithImages(withNull)),
+        () -> service.updateNotice(NOTICE_ID, updateWithImages(withNull), ADMIN_ID),
         OfficialNoticeFailure.INVALID_NOTICE_IMAGE_URL);
     assertFailure(
-        () -> service.createNotice(createWithImages(sevenImages)),
+        () -> service.createNotice(createWithImages(sevenImages), ADMIN_ID),
         OfficialNoticeFailure.INVALID_NOTICE_IMAGE_COUNT);
     assertFailure(
-        () -> service.createNotice(createWithImages(withNull)),
+        () -> service.createNotice(createWithImages(withNull), ADMIN_ID),
         OfficialNoticeFailure.INVALID_NOTICE_IMAGE_URL);
     verifyNoInteractions(imageService);
   }
@@ -426,7 +722,8 @@ class OfficialNoticeServiceTest {
             null);
 
     assertFailure(
-        () -> service.createNotice(webWithoutLink), OfficialNoticeFailure.INVALID_NOTICE_LINK);
+        () -> service.createNotice(webWithoutLink, ADMIN_ID),
+        OfficialNoticeFailure.INVALID_NOTICE_LINK);
     verifyNoInteractions(imageService, noticePort);
   }
 
@@ -435,7 +732,7 @@ class OfficialNoticeServiceTest {
   void locksAlarmBeforeReadingNotice() {
     givenNoticeAndAlarm(reserved(NOW.plusHours(1)));
 
-    service.updateNotice(NOTICE_ID, update("새 제목", null, null));
+    service.updateNotice(NOTICE_ID, update("새 제목", null, null), ADMIN_ID);
     service.deleteNotice(NOTICE_ID);
 
     InOrder order = inOrder(alarmPort, noticePort);

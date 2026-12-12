@@ -1,34 +1,48 @@
 package org.sopt.makers.api.controller.admin.officialnotice;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.sopt.makers.api.common.exception.GlobalExceptionHandler;
+import org.sopt.makers.api.common.resolver.CurrentUserIdArgumentResolver;
+import org.sopt.makers.api.common.security.authentication.CustomAuthentication;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
 import org.sopt.makers.domain.admin.alarm.AlarmContent;
 import org.sopt.makers.domain.admin.alarm.AlarmLinkType;
 import org.sopt.makers.domain.admin.alarm.AlarmStatus;
 import org.sopt.makers.domain.admin.alarm.AlarmTarget;
+import org.sopt.makers.domain.admin.alarm.AlarmTargetPart;
+import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.sopt.makers.domain.admin.alarm.AlarmType;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
 import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeImageService;
 import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeService;
+import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeService.NoticeAuthor;
+import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeService.NoticeDetailView;
+import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeService.NoticeListResult;
 import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeService.NoticeView;
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -42,14 +56,25 @@ class AdminOfficialNoticeControllerTest {
   private final OfficialNoticeImageService imageService = mock(OfficialNoticeImageService.class);
   private final MockMvc mvc =
       MockMvcBuilders.standaloneSetup(new AdminOfficialNoticeController(service, imageService))
-          .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
+          .setCustomArgumentResolvers(
+              new PageableHandlerMethodArgumentResolver(), new CurrentUserIdArgumentResolver())
           .setControllerAdvice(new GlobalExceptionHandler())
           .build();
+
+  @BeforeEach
+  void signInAsAdmin() {
+    SecurityContextHolder.getContext().setAuthentication(new CustomAuthentication("21", ""));
+  }
+
+  @AfterEach
+  void clearAuthentication() {
+    SecurityContextHolder.clearContext();
+  }
 
   @Test
   @DisplayName("예약 작성은 201과 공지 ID를 돌려준다")
   void createsReservedNotice() throws Exception {
-    when(service.createNotice(any())).thenReturn(7L);
+    when(service.createNotice(any(), eq(21L))).thenReturn(7L);
 
     mvc.perform(
             post(BASE)
@@ -64,6 +89,37 @@ class AdminOfficialNoticeControllerTest {
         .andExpect(jsonPath("$.success").value(true))
         .andExpect(jsonPath("$.message").value("공지 예약 발송 성공"))
         .andExpect(jsonPath("$.data.id").value(7));
+  }
+
+  @Test
+  @DisplayName("수정은 요청한 관리자 id를 수정자로 넘긴다")
+  void passesAdminIdOnUpdate() throws Exception {
+    mvc.perform(
+            put(BASE + "/7")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"title":"제목","content":"본문","linkType":"NONE","imageUrls":[]}
+                    """))
+        .andExpect(status().isOk());
+
+    verify(service).updateNotice(eq(7L), any(), eq(21L));
+  }
+
+  @Test
+  @DisplayName("대상 인원은 targetCount로 내려주고, 전체 발송은 null이다")
+  void getsTargetCount() throws Exception {
+    when(service.getTargetCount(AlarmTargetType.ACTIVE, AlarmTargetPart.SERVER)).thenReturn(24);
+    // Mockito는 Integer 반환에 0을 돌려주므로 null을 명시한다
+    when(service.getTargetCount(AlarmTargetType.ALL, null)).thenReturn(null);
+
+    mvc.perform(get(BASE + "/target-count").param("targetType", "ACTIVE").param("part", "SERVER"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").value("공지 발송 대상 인원 조회 성공"))
+        .andExpect(jsonPath("$.data.targetCount").value(24));
+    mvc.perform(get(BASE + "/target-count").param("targetType", "ALL"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.targetCount").value(nullValue()));
   }
 
   @Test
@@ -90,7 +146,9 @@ class AdminOfficialNoticeControllerTest {
             List.of("a.png", "b.png"),
             null,
             TIME,
-            TIME);
+            TIME,
+            null,
+            null);
     Alarm alarm =
         new Alarm(
             20L,
@@ -102,7 +160,12 @@ class AdminOfficialNoticeControllerTest {
             null,
             TIME,
             7L);
-    when(service.getNotice(7L)).thenReturn(new NoticeView(notice, alarm, AlarmStatus.SCHEDULED));
+    when(service.getNotice(7L))
+        .thenReturn(
+            new NoticeDetailView(
+                new NoticeView(notice, alarm, AlarmStatus.SCHEDULED, null, false),
+                new NoticeAuthor(21L, "메이커스"),
+                null));
 
     mvc.perform(get(BASE + "/7"))
         .andExpect(status().isOk())
@@ -115,7 +178,22 @@ class AdminOfficialNoticeControllerTest {
         .andExpect(jsonPath("$.data.targetGeneration").value(37))
         .andExpect(jsonPath("$.data.images[1].url").value("b.png"))
         .andExpect(jsonPath("$.data.images[1].displayOrder").value(2))
-        .andExpect(jsonPath("$.data.intendedAt").value("2030-01-01T11:00:00"));
+        .andExpect(jsonPath("$.data.intendedAt").value("2030-01-01T11:00:00"))
+        .andExpect(jsonPath("$.data.targetCount").value(nullValue()))
+        .andExpect(jsonPath("$.data.editedAfterSend").value(false))
+        .andExpect(jsonPath("$.data.createdBy.id").value(21))
+        .andExpect(jsonPath("$.data.createdBy.name").value("메이커스"))
+        .andExpect(jsonPath("$.data.updatedBy").value(nullValue()));
+
+    when(service.getNotices(null, null, 0, 20))
+        .thenReturn(
+            new NoticeListResult(
+                List.of(new NoticeView(notice, alarm, AlarmStatus.SCHEDULED, 3, true)), 1));
+    mvc.perform(get(BASE))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.notices[0].content").value("본문"))
+        .andExpect(jsonPath("$.data.notices[0].targetCount").value(3))
+        .andExpect(jsonPath("$.data.notices[0].editedAfterSend").value(true));
   }
 
   @Test

@@ -4,6 +4,7 @@ import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialN
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_DELETE_NOTICE;
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_GET_NOTICE;
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_GET_NOTICES;
+import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_GET_NOTICE_TARGET_COUNT;
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_SCHEDULE_NOTICE;
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_SEND_NOTICE;
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_UPDATE_NOTICE;
@@ -11,10 +12,13 @@ import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialN
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.api.common.factory.ResponseFactory;
+import org.sopt.makers.api.common.resolver.CurrentUserId;
 import org.sopt.makers.api.controller.admin.officialnotice.dto.AdminOfficialNoticeRequest;
 import org.sopt.makers.api.controller.admin.officialnotice.dto.AdminOfficialNoticeResponse;
 import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.admin.alarm.AlarmStatus;
+import org.sopt.makers.domain.admin.alarm.AlarmTargetPart;
+import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeImageService;
 import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeService;
 import org.springframework.data.domain.Pageable;
@@ -29,7 +33,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 레거시 operation의 공지 API와 같은 경로다. 전환 때 어드민 웹이 그대로 호출한다. */
+/**
+ * 레거시 operation의 공지 API와 같은 경로다. 전환 때 어드민 웹이 그대로 호출한다.
+ *
+ * <p>이 경로는 관리자 토큰(ADMIN 권한)만 받으므로 {@link CurrentUserId}는 관리자 id(admin.admin_id)다.
+ */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/notices")
@@ -51,8 +59,9 @@ public class AdminOfficialNoticeController implements AdminOfficialNoticeApi {
   @Override
   @PostMapping
   public ResponseEntity<BaseResponse<?>> createNotice(
+      @CurrentUserId Long adminId,
       @Valid @RequestBody AdminOfficialNoticeRequest.CreateRequest request) {
-    long noticeId = noticeService.createNotice(request.toCommand());
+    long noticeId = noticeService.createNotice(request.toCommand(), adminId);
     return ResponseFactory.success(
         request.isReserved() ? SUCCESS_SCHEDULE_NOTICE : SUCCESS_SEND_NOTICE,
         new AdminOfficialNoticeResponse.NoticeCreated(noticeId));
@@ -72,6 +81,17 @@ public class AdminOfficialNoticeController implements AdminOfficialNoticeApi {
   }
 
   @Override
+  @GetMapping("/target-count")
+  public ResponseEntity<BaseResponse<?>> getTargetCount(
+      @RequestParam AlarmTargetType targetType,
+      @RequestParam(required = false) AlarmTargetPart part) {
+    return ResponseFactory.success(
+        SUCCESS_GET_NOTICE_TARGET_COUNT,
+        new AdminOfficialNoticeResponse.TargetCount(
+            noticeService.getTargetCount(targetType, part)));
+  }
+
+  @Override
   @GetMapping("/{noticeId}")
   public ResponseEntity<BaseResponse<?>> getNotice(@PathVariable long noticeId) {
     return ResponseFactory.success(
@@ -82,9 +102,10 @@ public class AdminOfficialNoticeController implements AdminOfficialNoticeApi {
   @Override
   @PutMapping("/{noticeId}")
   public ResponseEntity<BaseResponse<?>> updateNotice(
+      @CurrentUserId Long adminId,
       @PathVariable long noticeId,
       @Valid @RequestBody AdminOfficialNoticeRequest.UpdateRequest request) {
-    noticeService.updateNotice(noticeId, request.toCommand());
+    noticeService.updateNotice(noticeId, request.toCommand(), adminId);
     return ResponseFactory.success(SUCCESS_UPDATE_NOTICE);
   }
 
