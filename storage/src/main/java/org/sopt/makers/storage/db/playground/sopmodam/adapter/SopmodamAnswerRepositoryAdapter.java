@@ -7,6 +7,7 @@ import org.sopt.makers.domain.playground.sopmodam.SopmodamAnswer;
 import org.sopt.makers.domain.playground.sopmodam.exception.SopmodamException;
 import org.sopt.makers.domain.playground.sopmodam.exception.SopmodamFailure;
 import org.sopt.makers.domain.playground.sopmodam.port.SopmodamAnswerRepositoryPort;
+import org.sopt.makers.storage.db.playground.common.ConstraintViolations;
 import org.sopt.makers.storage.db.playground.sopmodam.entity.SopmodamAnswerEntity;
 import org.sopt.makers.storage.db.playground.sopmodam.repository.SopmodamAnswerJpaRepository;
 import org.springframework.dao.DataIntegrityViolationException;
