@@ -57,6 +57,7 @@ public final class SecurityConstant {
           "/v2/notification",
           "/api/v1/social/accounts",
           "/api/v1/popups",
+          "/api/v1/admin/sopmodam",
           "/api/v1/banners/images",
           "/slack/emoji",
           "/api/v2/admin/soptamp",
