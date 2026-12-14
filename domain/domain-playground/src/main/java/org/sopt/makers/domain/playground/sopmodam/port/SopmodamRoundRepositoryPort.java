@@ -11,6 +11,8 @@ public interface SopmodamRoundRepositoryPort {
 
   Optional<SopmodamRound> findById(Long roundId);
 
+  Optional<SopmodamRound> findByIdForUpdate(Long roundId);
+
   List<SopmodamRound> findAllOrderByVoteStartAtDesc();
 
   Optional<SopmodamRound> findCurrent(LocalDateTime now);

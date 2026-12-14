@@ -82,7 +82,7 @@ public class SopmodamAdminService {
   @Transactional
   public SopmodamRoundDetail selectQuestion(Long roundId, Long questionId) {
     LocalDateTime now = now();
-    SopmodamRound round = reader.getRound(roundId);
+    SopmodamRound round = reader.getRoundForUpdate(roundId);
 
     SopmodamPhase phase = round.phaseAt(now);
     if (!phase.isVoteEnded()) {

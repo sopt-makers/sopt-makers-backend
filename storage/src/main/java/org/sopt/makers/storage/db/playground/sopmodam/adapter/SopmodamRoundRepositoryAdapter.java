@@ -31,6 +31,11 @@ public class SopmodamRoundRepositoryAdapter implements SopmodamRoundRepositoryPo
   }
 
   @Override
+  public Optional<SopmodamRound> findByIdForUpdate(Long roundId) {
+    return roundJpaRepository.findByIdForUpdate(roundId).map(SopmodamRoundEntity::toDomain);
+  }
+
+  @Override
   public List<SopmodamRound> findAllOrderByVoteStartAtDesc() {
     return roundJpaRepository.findAllByOrderByVoteStartAtDesc().stream()
         .map(SopmodamRoundEntity::toDomain)

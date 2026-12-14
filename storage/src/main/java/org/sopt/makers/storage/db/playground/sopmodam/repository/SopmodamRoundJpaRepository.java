@@ -1,15 +1,21 @@
 package org.sopt.makers.storage.db.playground.sopmodam.repository;
 
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.sopt.makers.storage.db.playground.sopmodam.entity.SopmodamRoundEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface SopmodamRoundJpaRepository extends JpaRepository<SopmodamRoundEntity, Long> {
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT r FROM SopmodamRoundEntity r WHERE r.id = :roundId")
+  Optional<SopmodamRoundEntity> findByIdForUpdate(@Param("roundId") Long roundId);
 
   List<SopmodamRoundEntity> findAllByOrderByVoteStartAtDesc();
 

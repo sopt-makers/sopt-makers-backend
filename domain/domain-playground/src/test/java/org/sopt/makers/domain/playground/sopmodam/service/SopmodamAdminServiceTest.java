@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.sopt.makers.domain.playground.sopmodam.SopmodamQuestion;
 import org.sopt.makers.domain.playground.sopmodam.SopmodamRound;
 import org.sopt.makers.domain.playground.sopmodam.SopmodamUser;
@@ -130,8 +132,8 @@ class SopmodamAdminServiceTest {
     void 정상_지정() {
       SopmodamRound round = answeringRound();
       SopmodamQuestion target = question(2L, round, "질문 2");
-      when(roundPort.findById(ROUND_ID))
-          .thenReturn(Optional.of(round), Optional.of(selected(round, 2L)));
+      when(roundPort.findByIdForUpdate(ROUND_ID)).thenReturn(Optional.of(round));
+      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(selected(round, 2L)));
       when(questionPort.findByIdAndRoundId(2L, ROUND_ID)).thenReturn(Optional.of(target));
       when(questionPort.findAllByRoundId(ROUND_ID)).thenReturn(List.of(target));
 
@@ -144,9 +146,27 @@ class SopmodamAdminServiceTest {
     }
 
     @Test
+    @DisplayName("회차 행을 잠근 뒤에 답변 수를 확인하고 최종 질문을 바꾼다")
+    void 회차를_잠근_뒤_답변_수를_확인한다() {
+      SopmodamRound round = answeringRound();
+      SopmodamQuestion target = question(2L, round, "질문 2");
+      when(roundPort.findByIdForUpdate(ROUND_ID)).thenReturn(Optional.of(round));
+      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(selected(round, 2L)));
+      when(questionPort.findByIdAndRoundId(2L, ROUND_ID)).thenReturn(Optional.of(target));
+      when(questionPort.findAllByRoundId(ROUND_ID)).thenReturn(List.of(target));
+
+      adminService.selectQuestion(ROUND_ID, 2L);
+
+      InOrder order = inOrder(roundPort, answerPort);
+      order.verify(roundPort).findByIdForUpdate(ROUND_ID);
+      order.verify(answerPort).countByRoundId(ROUND_ID);
+      order.verify(roundPort).updateSelectedQuestion(ROUND_ID, 2L);
+    }
+
+    @Test
     @DisplayName("투표가 끝나지 않았으면 400")
     void 투표_중이면_400() {
-      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(roundStartingIn(0)));
+      when(roundPort.findByIdForUpdate(ROUND_ID)).thenReturn(Optional.of(roundStartingIn(0)));
 
       assertFailure(
           () -> adminService.selectQuestion(ROUND_ID, 2L), SopmodamFailure.VOTE_NOT_ENDED);
@@ -156,7 +176,7 @@ class SopmodamAdminServiceTest {
     @Test
     @DisplayName("답변 공개 단계면 400")
     void 공개_단계면_400() {
-      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(revealedRound()));
+      when(roundPort.findByIdForUpdate(ROUND_ID)).thenReturn(Optional.of(revealedRound()));
 
       assertFailure(
           () -> adminService.selectQuestion(ROUND_ID, 2L), SopmodamFailure.ALREADY_REVEALED);
@@ -165,7 +185,7 @@ class SopmodamAdminServiceTest {
     @Test
     @DisplayName("이미 답변이 있으면 409 이고 바꾸지 않는다")
     void 답변이_있으면_409() {
-      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(answeringRound()));
+      when(roundPort.findByIdForUpdate(ROUND_ID)).thenReturn(Optional.of(answeringRound()));
       when(answerPort.countByRoundId(ROUND_ID)).thenReturn(1L);
 
       assertFailure(() -> adminService.selectQuestion(ROUND_ID, 2L), SopmodamFailure.ANSWER_EXISTS);

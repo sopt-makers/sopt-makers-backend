@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.sopt.makers.domain.playground.sopmodam.SopmodamAnswer;
 import org.sopt.makers.domain.playground.sopmodam.SopmodamQuestion;
 import org.sopt.makers.domain.playground.sopmodam.SopmodamQuestionVote;
@@ -648,7 +650,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("내용 검증 통과 후 회차가 없으면 404 이고 사용자를 조회하지 않는다")
     void 회차가_없으면_404() {
-      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.empty());
+      when(roundPort.findByIdForUpdate(ROUND_ID)).thenReturn(Optional.empty());
 
       assertFailure(
           () -> sopmodamService.createAnswer(USER_ID, ROUND_ID, VALID_CONTENT),
@@ -659,7 +661,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("사용자가 없으면 404 이고 저장하지 않는다")
     void 사용자가_없으면_404() {
-      givenRound(answeringRound());
+      givenLockedRound(answeringRound());
 
       assertFailure(
           () -> sopmodamService.createAnswer(USER_ID, ROUND_ID, VALID_CONTENT),
@@ -670,7 +672,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("활동 YB 는 403 이고 phase 검사로 넘어가지 않는다")
     void 활동_YB는_403() {
-      givenRound(answeringRound());
+      givenLockedRound(answeringRound());
       givenUser(activeYb());
 
       assertFailure(
@@ -682,7 +684,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("회차 기수보다 뒤 기수인 사용자도 403")
     void 뒤_기수_사용자는_403() {
-      givenRound(answeringRound());
+      givenLockedRound(answeringRound());
       givenUser(laterGeneration());
 
       assertFailure(
@@ -694,7 +696,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("권한이 없는 사용자가 투표 기간 회차에 요청해도 권한(403)이 기간(400)보다 먼저다")
     void 활동_YB_투표기간_회차는_403이_먼저() {
-      givenRound(votingRound());
+      givenLockedRound(votingRound());
       givenUser(activeYb());
 
       assertFailure(
@@ -705,7 +707,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("투표 기간(VOTING)에는 400")
     void 투표_기간이면_400() {
-      givenRound(votingRound());
+      givenLockedRound(votingRound());
       givenUser(activeOb());
 
       assertFailure(
@@ -717,7 +719,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("투표 시작 전(SCHEDULED)이면 400")
     void 투표_시작전이면_400() {
-      givenRound(scheduledRound());
+      givenLockedRound(scheduledRound());
       givenUser(activeOb());
 
       assertFailure(
@@ -729,7 +731,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("공개 단계(REVEALED)면 400")
     void 공개_단계면_400() {
-      givenRound(revealedRound());
+      givenLockedRound(revealedRound());
       givenUser(activeOb());
 
       assertFailure(
@@ -741,6 +743,7 @@ class SopmodamServiceTest {
     @Test
     @DisplayName("선정된 질문이 없으면 400 이고 저장으로 넘어가지 않는다")
     void 선정_질문_없으면_400() {
+      givenLockedRound(answeringRound());
       givenRound(answeringRound());
       givenUser(activeOb());
       when(questionPort.findAllByRoundId(ROUND_ID))
@@ -765,9 +768,25 @@ class SopmodamServiceTest {
       verify(answerPort, never()).save(any());
     }
 
+    @Test
+    @DisplayName("회차 행을 잠근 뒤에 최종 질문을 읽고 답변을 저장한다")
+    void 회차를_잠근_뒤_최종_질문을_읽는다() {
+      givenSelectedAnsweringRound();
+      givenUser(activeOb());
+      when(answerPort.save(any())).thenReturn(savedAnswer(VALID_CONTENT));
+
+      sopmodamService.createAnswer(USER_ID, ROUND_ID, VALID_CONTENT);
+
+      InOrder order = inOrder(roundPort, questionPort, answerPort);
+      order.verify(roundPort).findByIdForUpdate(ROUND_ID);
+      order.verify(questionPort).findByIdAndRoundId(10L, ROUND_ID);
+      order.verify(answerPort).save(any());
+      verify(roundPort, never()).findById(ROUND_ID);
+    }
+
     private void givenSelectedAnsweringRound() {
       SopmodamQuestion selectedQuestion = question(10L, "선정된 질문", 0);
-      givenRound(selected(answeringRound(), selectedQuestion));
+      givenLockedRound(selected(answeringRound(), selectedQuestion));
       givenQuestionInRound(selectedQuestion);
     }
 
@@ -1108,6 +1127,10 @@ class SopmodamServiceTest {
 
   private void givenRound(SopmodamRound round) {
     when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(round));
+  }
+
+  private void givenLockedRound(SopmodamRound round) {
+    when(roundPort.findByIdForUpdate(ROUND_ID)).thenReturn(Optional.of(round));
   }
 
   private void givenCurrentRound(SopmodamRound round) {

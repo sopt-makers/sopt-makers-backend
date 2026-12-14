@@ -37,6 +37,13 @@ public class SopmodamReader {
         .orElseThrow(() -> new SopmodamException(NOT_FOUND_ROUND));
   }
 
+  // 최종 질문 변경과 답변 저장은 이 회차 행 잠금으로 직렬화해, 바뀌기 전 질문에 답변이 남지 않게 한다
+  public SopmodamRound getRoundForUpdate(Long roundId) {
+    return roundRepositoryPort
+        .findByIdForUpdate(roundId)
+        .orElseThrow(() -> new SopmodamException(NOT_FOUND_ROUND));
+  }
+
   public SopmodamQuestion getQuestion(Long questionId) {
     return questionRepositoryPort
         .findById(questionId)

@@ -156,7 +156,7 @@ public class SopmodamService {
   public SopmodamAnswer createAnswer(Long userId, Long roundId, String content) {
     validateAnswerContent(content);
     LocalDateTime now = now();
-    SopmodamRound round = reader.getRound(roundId);
+    SopmodamRound round = reader.getRoundForUpdate(roundId);
     memberPolicy.validateCanAnswer(resolveMemberType(userId, round));
     roundPolicy.validateAnsweringPhase(round, now);
 
