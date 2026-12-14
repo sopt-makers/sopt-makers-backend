@@ -15,13 +15,13 @@ public interface AlarmRepositoryPort {
   Optional<Alarm> findById(long id);
 
   /** 공지의 첫 발송. 리마인드 발송은 보지 않는다(첫 발송은 공지당 하나다). */
-  Optional<Alarm> findByNoticeId(long noticeId);
+  Optional<Alarm> findFirstSendByNoticeId(long noticeId);
 
   /**
    * 공지의 첫 발송을 쓰기 잠금으로 읽는다(리마인드 발송은 보지 않는다). 같은 공지를 동시에 수정·삭제하면 뒤 요청이 앞 요청의 커밋을 기다린 뒤 바뀐 값을 읽는다. 그러지
    * 않으면 둘 다 옛 예약 시각을 기준으로 예약을 바꿔, 예약이 두 개 남을 수 있다.
    */
-  Optional<Alarm> findByNoticeIdForUpdate(long noticeId);
+  Optional<Alarm> findFirstSendByNoticeIdForUpdate(long noticeId);
 
   /** 공지별 리마인드 횟수와 마지막 리마인드 시각. 리마인드가 없는 공지는 결과에 없다. */
   Map<Long, NoticeReminderSummary> findReminderSummaries(Collection<Long> noticeIds);

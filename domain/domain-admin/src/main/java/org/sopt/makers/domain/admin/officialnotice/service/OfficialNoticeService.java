@@ -172,12 +172,13 @@ public class OfficialNoticeService {
    */
   public NoticeDetailView getNotice(long noticeId) {
     OfficialNotice notice = findNotice(noticeId);
+    // 발송 정보가 없으면(404) 리마인드 집계를 읽지 않는다.
+    Alarm alarm = findAlarm(noticeId);
     NoticeReminderSummary reminders =
         alarmRepositoryPort
             .findReminderSummaries(List.of(noticeId))
             .getOrDefault(noticeId, NoticeReminderSummary.NONE);
-    NoticeView view =
-        NoticeView.of(notice, findAlarm(noticeId), reminders, LocalDateTime.now(clock));
+    NoticeView view = NoticeView.of(notice, alarm, reminders, LocalDateTime.now(clock));
     Map<Long, NoticeAuthor> authors = findAuthors(notice.createdBy(), notice.updatedBy());
     return new NoticeDetailView(
         view, authorOf(authors, notice.createdBy()), authorOf(authors, notice.updatedBy()));
@@ -299,8 +300,11 @@ public class OfficialNoticeService {
    *
    * <p>발송 기록은 alarms에 리마인드 행으로 쌓고, 공지 행은 건드리지 않는다(updatedAt이 바뀌면 "수정됨"으로 보인다).
    *
-   * <p>첫 발송을 잠가 같은 공지의 수정·삭제와 차례로 처리한다. 같은 공지의 동시 리마인드는 막지 못한다. 두 번째 요청은 기다렸다가 결국 다시 보내므로, 중복 클릭은
-   * 어드민 화면이 막는다.
+   * <p>첫 발송을 잠가 같은 공지의 수정·삭제와 차례로 처리한다. 같은 공지의 리마인드도 차례로 처리되지만 중복으로 보고 거절하지는 않는다. 새 4xx가 생기면 레거시와
+   * 계약이 달라지므로, 중복 클릭은 어드민 화면이 막는다.
+   *
+   * <p>push 호출이 실패하면 리마인드 행은 롤백된다. 실제로는 나갔는데 실패로 보이는 경우(응답 지연, 앱 서버 웹훅 실패로 인한 500)에는 푸시만 남고 기록은 없다.
+   * 클래스 설명의 외부 호출 정합성과 같은 한계다.
    */
   @Transactional
   public void sendReminder(long noticeId) {
@@ -311,7 +315,7 @@ public class OfficialNoticeService {
     if (!firstSend.isSent(now)) {
       throw new OfficialNoticeException(OfficialNoticeFailure.NOTICE_NOT_SENT);
     }
-    // 공지 즉시 발송과 같이 저장을 먼저 한다. push가 실패하면 리마인드 행도 롤백된다.
+    // 공지 즉시 발송과 같이 저장을 먼저 한다. push 호출이 실패하면 리마인드 행도 롤백된다.
     Alarm reminder =
         alarmRepositoryPort.save(
             Alarm.noticeReminder(
@@ -363,13 +367,13 @@ public class OfficialNoticeService {
 
   private Alarm findAlarmForUpdate(long noticeId) {
     return alarmRepositoryPort
-        .findByNoticeIdForUpdate(noticeId)
+        .findFirstSendByNoticeIdForUpdate(noticeId)
         .orElseThrow(() -> new OfficialNoticeException(OfficialNoticeFailure.NOT_FOUND_NOTICE));
   }
 
   private Alarm findAlarm(long noticeId) {
     return alarmRepositoryPort
-        .findByNoticeId(noticeId)
+        .findFirstSendByNoticeId(noticeId)
         .orElseThrow(() -> new OfficialNoticeException(OfficialNoticeFailure.NOT_FOUND_NOTICE));
   }
 

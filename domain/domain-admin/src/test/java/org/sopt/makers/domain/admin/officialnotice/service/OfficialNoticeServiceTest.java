@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -37,6 +38,8 @@ import org.sopt.makers.domain.admin.alarm.AlarmTargetPart;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.sopt.makers.domain.admin.alarm.AlarmType;
 import org.sopt.makers.domain.admin.alarm.NoticeReminderSummary;
+import org.sopt.makers.domain.admin.alarm.exception.AlarmException;
+import org.sopt.makers.domain.admin.alarm.exception.AlarmFailure;
 import org.sopt.makers.domain.admin.alarm.port.AlarmInstantSenderPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleDeleterPort;
@@ -614,7 +617,7 @@ class OfficialNoticeServiceTest {
     ArgumentCaptor<Alarm> sent = ArgumentCaptor.forClass(Alarm.class);
     ArgumentCaptor<Alarm> saved = ArgumentCaptor.forClass(Alarm.class);
     InOrder order = inOrder(alarmPort, noticePort, instantSender);
-    order.verify(alarmPort).findByNoticeIdForUpdate(NOTICE_ID);
+    order.verify(alarmPort).findFirstSendByNoticeIdForUpdate(NOTICE_ID);
     order.verify(noticePort).findActiveById(NOTICE_ID);
     order.verify(alarmPort).save(any());
     order.verify(instantSender).send(sent.capture());
@@ -631,6 +634,7 @@ class OfficialNoticeServiceTest {
     assertThat(reminder.content().linkPath()).isEqualTo("https://sopt.org");
     assertThat(reminder.content().category()).isEqualTo(AlarmCategory.OFFICIAL_NOTICE);
     assertThat(saved.getValue().id()).isEqualTo(reminder.id());
+    assertThat(saved.getValue().isReminder()).isTrue();
     assertThat(saved.getValue().sendAt()).isEqualTo(NOW);
     // 대상은 다시 계산하지 않고, 첫 발송과 공지 행은 그대로 둔다
     verifyNoInteractions(targetResolver);
@@ -667,9 +671,19 @@ class OfficialNoticeServiceTest {
   }
 
   @Test
+  @DisplayName("push 호출이 실패하면 예외를 그대로 올리고 완료로 기록하지 않는다(리마인드 행은 트랜잭션과 함께 롤백된다)")
+  void propagatesReminderSendFailure() {
+    givenNoticeAndAlarm(reserved(NOW.minusHours(1)));
+    doThrow(new AlarmException(AlarmFailure.FAIL_SEND_ALARM)).when(instantSender).send(any());
+
+    assertThatThrownBy(() -> service.sendReminder(NOTICE_ID)).isInstanceOf(AlarmException.class);
+    verify(alarmPort, times(1)).save(any());
+  }
+
+  @Test
   @DisplayName("지워진 공지는 리마인드하지 않는다(404)")
   void rejectsReminderForDeletedNotice() {
-    when(alarmPort.findByNoticeIdForUpdate(NOTICE_ID))
+    when(alarmPort.findFirstSendByNoticeIdForUpdate(NOTICE_ID))
         .thenReturn(Optional.of(reserved(NOW.minusHours(1))));
     when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.empty());
 
@@ -734,8 +748,8 @@ class OfficialNoticeServiceTest {
 
   private void givenNoticeAndAlarm(OfficialNotice notice, Alarm alarm) {
     when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.of(notice));
-    when(alarmPort.findByNoticeId(NOTICE_ID)).thenReturn(Optional.of(alarm));
-    when(alarmPort.findByNoticeIdForUpdate(NOTICE_ID)).thenReturn(Optional.of(alarm));
+    when(alarmPort.findFirstSendByNoticeId(NOTICE_ID)).thenReturn(Optional.of(alarm));
+    when(alarmPort.findFirstSendByNoticeIdForUpdate(NOTICE_ID)).thenReturn(Optional.of(alarm));
   }
 
   private static Alarm reserved(LocalDateTime intendedAt) {
@@ -891,10 +905,10 @@ class OfficialNoticeServiceTest {
     service.deleteNotice(NOTICE_ID);
 
     InOrder order = inOrder(alarmPort, noticePort);
-    order.verify(alarmPort).findByNoticeIdForUpdate(NOTICE_ID);
+    order.verify(alarmPort).findFirstSendByNoticeIdForUpdate(NOTICE_ID);
     order.verify(noticePort).findActiveById(NOTICE_ID);
-    order.verify(alarmPort).findByNoticeIdForUpdate(NOTICE_ID);
+    order.verify(alarmPort).findFirstSendByNoticeIdForUpdate(NOTICE_ID);
     order.verify(noticePort).findActiveById(NOTICE_ID);
-    verify(alarmPort, never()).findByNoticeId(NOTICE_ID);
+    verify(alarmPort, never()).findFirstSendByNoticeId(NOTICE_ID);
   }
 }

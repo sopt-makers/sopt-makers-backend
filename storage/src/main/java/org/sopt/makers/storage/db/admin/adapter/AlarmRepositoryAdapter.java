@@ -48,14 +48,14 @@ public class AlarmRepositoryAdapter implements AlarmRepositoryPort {
   }
 
   @Override
-  public Optional<Alarm> findByNoticeId(long noticeId) {
+  public Optional<Alarm> findFirstSendByNoticeId(long noticeId) {
     return alarmJpaRepository.findByNoticeIdAndIsReminderFalse(noticeId).map(AlarmEntity::toDomain);
   }
 
   /** 잠금은 호출한 트랜잭션이 끝날 때 풀린다. 트랜잭션 밖에서 부르면 바로 풀리므로 막는다. */
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public Optional<Alarm> findByNoticeIdForUpdate(long noticeId) {
+  public Optional<Alarm> findFirstSendByNoticeIdForUpdate(long noticeId) {
     return alarmJpaRepository.findByNoticeIdForUpdate(noticeId).map(AlarmEntity::toDomain);
   }
 

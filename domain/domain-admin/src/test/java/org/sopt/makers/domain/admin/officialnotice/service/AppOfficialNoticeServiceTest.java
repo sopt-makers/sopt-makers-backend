@@ -101,7 +101,7 @@ class AppOfficialNoticeServiceTest {
   @DisplayName("발송 정보가 없으면 404다")
   void hidesWithoutAlarm() {
     when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.of(NOTICE));
-    when(alarmPort.findByNoticeId(NOTICE_ID)).thenReturn(Optional.empty());
+    when(alarmPort.findFirstSendByNoticeId(NOTICE_ID)).thenReturn(Optional.empty());
 
     assertNotFound(1L);
   }
@@ -116,7 +116,7 @@ class AppOfficialNoticeServiceTest {
 
   private void stubSentAlarm(AlarmTarget target, AlarmStatus status, LocalDateTime intendedAt) {
     when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.of(NOTICE));
-    when(alarmPort.findByNoticeId(NOTICE_ID))
+    when(alarmPort.findFirstSendByNoticeId(NOTICE_ID))
         .thenReturn(
             Optional.of(
                 new Alarm(

@@ -32,7 +32,7 @@ public class AppOfficialNoticeService {
             .orElseThrow(() -> new OfficialNoticeException(OfficialNoticeFailure.NOT_FOUND_NOTICE));
     LocalDateTime now = LocalDateTime.now(clock);
     alarmRepositoryPort
-        .findByNoticeId(noticeId)
+        .findFirstSendByNoticeId(noticeId)
         .filter(alarm -> alarm.isSent(now))
         .filter(alarm -> alarm.target().includes(userId))
         .orElseThrow(() -> new OfficialNoticeException(OfficialNoticeFailure.NOT_FOUND_NOTICE));

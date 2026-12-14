@@ -54,8 +54,11 @@ class AlarmRepositoryAdapterTest {
         adapter.save(Alarm.scheduled(AlarmTarget.all(37), NOTICE_PUSH, AT).withNoticeId(7L));
     clear();
 
-    assertThat(adapter.findByNoticeId(7L)).get().extracting(Alarm::id).isEqualTo(saved.id());
-    assertThat(adapter.findByNoticeId(8L)).isEmpty();
+    assertThat(adapter.findFirstSendByNoticeId(7L))
+        .get()
+        .extracting(Alarm::id)
+        .isEqualTo(saved.id());
+    assertThat(adapter.findFirstSendByNoticeId(8L)).isEmpty();
   }
 
   @Test
@@ -71,14 +74,14 @@ class AlarmRepositoryAdapterTest {
             AT.plusHours(1)));
     clear();
 
-    Alarm found = adapter.findByNoticeId(7L).orElseThrow();
+    Alarm found = adapter.findFirstSendByNoticeId(7L).orElseThrow();
     assertThat(found.content().title()).isEqualTo("새 제목");
     assertThat(found.intendedAt()).isEqualTo(AT.plusHours(1));
     assertThat(found.noticeId()).isEqualTo(7L);
   }
 
   @Test
-  @DisplayName("리마인드는 첫 발송의 대상·공지를 그대로 쓰고, 공지별 횟수와 마지막 시각으로 집계한다")
+  @DisplayName("리마인드는 공지별 횟수와 마지막 시각으로 집계하고, 리마인드가 없는 공지는 결과에 없다")
   void summarizesReminders() {
     Alarm first =
         adapter.save(
@@ -93,10 +96,6 @@ class AlarmRepositoryAdapterTest {
     assertThat(summaries).containsOnlyKeys(7L);
     assertThat(summaries.get(7L)).isEqualTo(new NoticeReminderSummary(2, AT.plusHours(2)));
     assertThat(adapter.findReminderSummaries(List.of())).isEmpty();
-
-    Alarm firstFound = adapter.findByNoticeId(7L).orElseThrow();
-    assertThat(firstFound.isReminder()).isFalse();
-    assertThat(firstFound.id()).isEqualTo(first.id());
   }
 
   private void clear() {

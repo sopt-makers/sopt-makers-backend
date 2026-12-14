@@ -93,7 +93,7 @@ public class AlarmEntity extends BaseEntity {
   @Column(name = "send_at")
   private LocalDateTime sendAt;
 
-  /** 공식 공지의 발송이면 공지 ID, 일반 알림이면 null. 공지 하나에 발송 하나다(부분 UNIQUE). */
+  /** 공식 공지의 발송(첫 발송·리마인드)이면 공지 ID, 일반 알림이면 null. 첫 발송은 공지당 하나다(부분 UNIQUE, is_reminder = false). */
   @Column(name = "notice_id")
   private Long noticeId;
 
