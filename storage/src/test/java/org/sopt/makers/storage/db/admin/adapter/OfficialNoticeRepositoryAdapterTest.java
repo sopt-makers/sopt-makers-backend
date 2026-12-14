@@ -55,7 +55,7 @@ class OfficialNoticeRepositoryAdapterTest {
         noticeAdapter
             .findActiveById(saved.id())
             .orElseThrow()
-            .update("제목", "본문", AlarmLinkType.NONE, null, List.of("c.png", "d.png"), NOW));
+            .update("제목", "본문", AlarmLinkType.NONE, null, List.of("c.png", "d.png"), 2L, NOW));
     clear();
 
     OfficialNotice updated = noticeAdapter.findActiveById(saved.id()).orElseThrow();
@@ -124,8 +124,26 @@ class OfficialNoticeRepositoryAdapterTest {
     return rows.stream().map(row -> row.notice().id()).toList();
   }
 
+  @Test
+  @DisplayName("작성자는 처음 값으로 남고, 수정하면 수정자만 바뀐다")
+  void savesAuthors() {
+    OfficialNotice saved = noticeAdapter.save(notice(List.of()));
+    clear();
+
+    OfficialNotice found = noticeAdapter.findActiveById(saved.id()).orElseThrow();
+    assertThat(found.createdBy()).isEqualTo(1L);
+    assertThat(found.updatedBy()).isEqualTo(1L);
+
+    noticeAdapter.save(found.update("새 제목", "본문", AlarmLinkType.NONE, null, List.of(), 2L, NOW));
+    clear();
+
+    OfficialNotice updated = noticeAdapter.findActiveById(saved.id()).orElseThrow();
+    assertThat(updated.createdBy()).isEqualTo(1L);
+    assertThat(updated.updatedBy()).isEqualTo(2L);
+  }
+
   private static OfficialNotice notice(List<String> imageUrls) {
-    return OfficialNotice.create("제목", "본문", AlarmLinkType.NONE, null, imageUrls);
+    return OfficialNotice.create("제목", "본문", AlarmLinkType.NONE, null, imageUrls, 1L);
   }
 
   private void clear() {

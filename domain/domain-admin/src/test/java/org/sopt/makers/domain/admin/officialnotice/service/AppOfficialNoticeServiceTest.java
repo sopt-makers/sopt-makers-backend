@@ -33,7 +33,7 @@ class AppOfficialNoticeServiceTest {
   private static final AlarmTarget CSV_USER_1 = AlarmTarget.partialForCsv(37, List.of("1"));
   private static final OfficialNotice NOTICE =
       new OfficialNotice(
-          NOTICE_ID, "제목", "본문", AlarmLinkType.NONE, null, List.of(), null, NOW, NOW);
+          NOTICE_ID, "제목", "본문", AlarmLinkType.NONE, null, List.of(), null, NOW, NOW, null, null);
 
   private final OfficialNoticeRepositoryPort noticePort = mock(OfficialNoticeRepositoryPort.class);
   private final AlarmRepositoryPort alarmPort = mock(AlarmRepositoryPort.class);

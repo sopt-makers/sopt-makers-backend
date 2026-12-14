@@ -1,5 +1,7 @@
 package org.sopt.makers.storage.db.admin.adapter;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.domain.admin.auth.AdminAccount;
@@ -30,6 +32,13 @@ public class AdminAccountRepositoryAdapter implements AdminAccountRepositoryPort
   @Override
   public Optional<AdminAccount> findById(Long id) {
     return adminAccountJpaRepository.findById(id).map(AdminAccountEntity::toDomain);
+  }
+
+  @Override
+  public List<AdminAccount> findAllByIds(Collection<Long> ids) {
+    return adminAccountJpaRepository.findAllById(ids).stream()
+        .map(AdminAccountEntity::toDomain)
+        .toList();
   }
 
   @Override

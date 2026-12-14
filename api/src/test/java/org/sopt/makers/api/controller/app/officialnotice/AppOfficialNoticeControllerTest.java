@@ -41,7 +41,9 @@ class AppOfficialNoticeControllerTest {
                 List.of("a.png", "b.png"),
                 null,
                 TIME,
-                TIME.plusHours(1)));
+                TIME.plusHours(1),
+                null,
+                null));
 
     mvc.perform(get("/api/v1/app/notices/7"))
         .andExpect(status().isOk())

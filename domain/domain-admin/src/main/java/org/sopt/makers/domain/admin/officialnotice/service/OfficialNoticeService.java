@@ -7,11 +7,14 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
 import org.sopt.makers.domain.admin.alarm.AlarmContent;
@@ -26,6 +29,8 @@ import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleDeleterPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleSenderPort;
 import org.sopt.makers.domain.admin.alarm.service.AlarmTargetResolver;
+import org.sopt.makers.domain.admin.auth.AdminAccount;
+import org.sopt.makers.domain.admin.auth.port.AdminAccountRepositoryPort;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
@@ -64,6 +69,11 @@ public class OfficialNoticeService {
 
   private static final String ELLIPSIS = "...";
 
+  /** 예약 발송을 받는 시각 [08:00, 21:00). 입력값(KST 벽시계 시각)의 시각만 보므로 서버 시간대와 무관하다. */
+  private static final LocalTime SCHEDULE_WINDOW_START = LocalTime.of(8, 0);
+
+  private static final LocalTime SCHEDULE_WINDOW_END = LocalTime.of(21, 0);
+
   private final OfficialNoticeRepositoryPort noticeRepositoryPort;
   private final OfficialNoticeImageService noticeImageService;
   private final AlarmRepositoryPort alarmRepositoryPort;
@@ -71,6 +81,7 @@ public class OfficialNoticeService {
   private final AlarmInstantSenderPort alarmInstantSenderPort;
   private final AlarmScheduleSenderPort alarmScheduleSenderPort;
   private final AlarmScheduleDeleterPort alarmScheduleDeleterPort;
+  private final AdminAccountRepositoryPort adminAccountRepositoryPort;
   private final Clock clock;
   private final int currentGeneration;
 
@@ -82,6 +93,7 @@ public class OfficialNoticeService {
       AlarmInstantSenderPort alarmInstantSenderPort,
       AlarmScheduleSenderPort alarmScheduleSenderPort,
       AlarmScheduleDeleterPort alarmScheduleDeleterPort,
+      AdminAccountRepositoryPort adminAccountRepositoryPort,
       Clock clock,
       @Value("${sopt.current.generation}") int currentGeneration) {
     this.noticeRepositoryPort = noticeRepositoryPort;
@@ -91,13 +103,18 @@ public class OfficialNoticeService {
     this.alarmInstantSenderPort = alarmInstantSenderPort;
     this.alarmScheduleSenderPort = alarmScheduleSenderPort;
     this.alarmScheduleDeleterPort = alarmScheduleDeleterPort;
+    this.adminAccountRepositoryPort = adminAccountRepositoryPort;
     this.clock = clock;
     this.currentGeneration = currentGeneration;
   }
 
-  /** 공지를 만들고 즉시 발송하거나 예약한다. 반환값은 공지 ID다. */
+  /**
+   * 공지를 만들고 즉시 발송하거나 예약한다. 반환값은 공지 ID다.
+   *
+   * @param adminId 요청한 관리자 id. 작성자·수정자로 남긴다
+   */
   @Transactional
-  public long createNotice(CreateNoticeCommand command) {
+  public long createNotice(CreateNoticeCommand command, Long adminId) {
     validateTarget(command);
     LocalDateTime now = LocalDateTime.now(clock);
     LocalDateTime intendedAt =
@@ -117,7 +134,8 @@ public class OfficialNoticeService {
             command.content(),
             command.linkType(),
             command.link(),
-            command.imageUrls());
+            command.imageUrls(),
+            adminId);
     noticeImageService.validate(command.imageUrls(), Set.of());
     OfficialNotice notice = noticeRepositoryPort.save(created);
 
@@ -140,10 +158,16 @@ public class OfficialNoticeService {
     return notice.id();
   }
 
-  /** status는 조회 시각 기준이다. 예약 시각이 지난 예약은 상태 콜백이 없어도 COMPLETED로 준다. */
-  public NoticeView getNotice(long noticeId) {
+  /**
+   * status는 조회 시각 기준이다. 예약 시각이 지난 예약은 상태 콜백이 없어도 COMPLETED로 준다. 작성자·수정자는 작성자를 기록하기 전에 만든 공지나 지워진
+   * 계정이면 null이다.
+   */
+  public NoticeDetailView getNotice(long noticeId) {
     OfficialNotice notice = findNotice(noticeId);
-    return NoticeView.of(notice, findAlarm(noticeId), LocalDateTime.now(clock));
+    NoticeView view = NoticeView.of(notice, findAlarm(noticeId), LocalDateTime.now(clock));
+    Map<Long, NoticeAuthor> authors = findAuthors(notice.createdBy(), notice.updatedBy());
+    return new NoticeDetailView(
+        view, authorOf(authors, notice.createdBy()), authorOf(authors, notice.updatedBy()));
   }
 
   public NoticeListResult getNotices(Integer generation, AlarmStatus status, int page, int size) {
@@ -155,43 +179,74 @@ public class OfficialNoticeService {
     return new NoticeListResult(notices, noticeRepositoryPort.count(generation, status, now));
   }
 
-  /** 발송 대상은 바꿀 수 없다. 발송 전이면 본문·이미지·링크와 함께 푸시 문구와 발송 일시도 바꾸고 예약을 다시 잡는다. 발송 후면 본문·이미지·링크만 바꾼다. */
+  /**
+   * 발송 전 대상 인원. 활동 회원(ACTIVE)만 센다. 작성 때와 같이 현재 기수·파트로 계산한다(part를 비우면 전체 파트). 전체 발송(ALL)은 push가 토픽으로
+   * 보내 서버가 수신자 수를 정할 수 없으므로 null이다. CSV는 첨부한 목록의 크기라 서버가 셀 필요가 없다(400).
+   */
+  public Integer getTargetCount(AlarmTargetType targetType, AlarmTargetPart part) {
+    return switch (targetType) {
+      case ALL -> null;
+      case ACTIVE -> {
+        AlarmTarget target =
+            AlarmTarget.partialForActive(
+                currentGeneration, Objects.nonNull(part) ? part : AlarmTargetPart.ALL, null);
+        yield alarmTargetResolver.resolveTargetIds(target, currentGeneration).size();
+      }
+      case CSV ->
+          throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_TARGET_COUNT_TYPE);
+    };
+  }
+
+  /**
+   * 발송 대상은 바꿀 수 없다. 발송 전이면 본문·이미지·링크와 함께 푸시 문구와 발송 일시도 바꾸고 예약을 다시 잡는다. 발송 후면 본문·이미지·링크만 바꾼다.
+   *
+   * <p>내용과 일시가 모두 기존과 같으면 아무것도 쓰지 않는다. 쓰면 수정 시각·수정자가 바뀌어 "수정됨"으로 보인다.
+   *
+   * @param adminId 요청한 관리자 id. 내용을 바꾸면 수정자로 남긴다
+   */
   @Transactional
-  public void updateNotice(long noticeId, UpdateNoticeCommand command) {
+  public void updateNotice(long noticeId, UpdateNoticeCommand command, Long adminId) {
     // 발송 정보를 먼저 잠근다. 같은 공지를 동시에 바꾸는 요청은 여기서 차례를 기다린다.
     Alarm alarm = findAlarmForUpdate(noticeId);
     OfficialNotice notice = findNotice(noticeId);
     LocalDateTime now = LocalDateTime.now(clock);
     rejectIfSendingSoon(alarm, now);
-    // 수정 폼이 기존 일시를 그대로 보내도 변경으로 보지 않는다. 즉시 발송은 intendedAt에 초가 있어 분 단위로 비교한다.
-    Optional<LocalDateTime> requestedAt = parseSchedule(command.postDate(), command.postTime());
-    boolean scheduleChanged =
-        requestedAt
-            .filter(at -> !at.equals(alarm.intendedAt().truncatedTo(ChronoUnit.MINUTES)))
-            .isPresent();
-
-    OfficialNotice updated =
-        notice.update(
+    boolean contentChanged =
+        !notice.hasSameContent(
             command.title(),
             command.content(),
             command.linkType(),
             command.link(),
-            command.imageUrls(),
-            now);
+            command.imageUrls());
 
-    boolean waitingToSend = alarm.isWaitingToSend(now);
-    if (!waitingToSend && scheduleChanged) {
-      throw new OfficialNoticeException(OfficialNoticeFailure.NOTICE_ALREADY_SENT);
+    if (!alarm.isWaitingToSend(now)) {
+      // 발송 완료 공지의 수정 폼은 일시를 보내지 않는다. 일시가 왔다면 발송 전 폼을 띄운 사이 예약 시각이 지난 것이다.
+      // 파싱 전에 필드가 있는지만 본다. 하나만 오거나 형식이 틀려도 같은 이유(이미 발송됨)로 거절한다.
+      if (Objects.nonNull(command.postDate()) || Objects.nonNull(command.postTime())) {
+        throw new OfficialNoticeException(OfficialNoticeFailure.NOTICE_ALREADY_SENT);
+      }
+      // 발송 후에는 공지 본문만 바꾼다. 이미 나간 푸시 문구(alarms)는 그대로 둔다.
+      if (contentChanged) {
+        OfficialNotice updated = applyUpdate(notice, command, adminId, now);
+        noticeImageService.validate(command.imageUrls(), notice.imageUrls());
+        noticeRepositoryPort.save(updated);
+      }
+      return;
     }
+
+    // 수정 폼이 기존 일시를 그대로 보내도 변경으로 보지 않는다(기존 예약이 예약 가능 시간 밖이어도 그대로 둔다).
+    Optional<LocalDateTime> requestedAt = parseSchedule(command.postDate(), command.postTime());
+    boolean scheduleChanged = requestedAt.filter(at -> !at.equals(alarm.intendedAt())).isPresent();
+    if (!contentChanged && !scheduleChanged) {
+      return;
+    }
+
+    OfficialNotice updated = applyUpdate(notice, command, adminId, now);
     LocalDateTime previousIntendedAt = alarm.intendedAt();
     LocalDateTime intendedAt =
         scheduleChanged ? requireSchedulable(requestedAt.get(), now) : previousIntendedAt;
     noticeImageService.validate(command.imageUrls(), notice.imageUrls());
     noticeRepositoryPort.save(updated);
-    if (!waitingToSend) {
-      // 발송 후에는 공지 본문만 바꾼다. 이미 나간 푸시 문구(alarms)는 그대로 둔다.
-      return;
-    }
     Alarm rescheduled =
         alarmRepositoryPort.save(alarm.reschedule(toPushContent(updated), intendedAt));
     alarmScheduleSenderPort.reschedule(rescheduled, previousIntendedAt);
@@ -211,6 +266,33 @@ public class OfficialNoticeService {
       alarmRepositoryPort.delete(alarm);
       alarmScheduleDeleterPort.delete(alarm.id(), alarm.intendedAt());
     }
+  }
+
+  private static OfficialNotice applyUpdate(
+      OfficialNotice notice, UpdateNoticeCommand command, Long adminId, LocalDateTime now) {
+    return notice.update(
+        command.title(),
+        command.content(),
+        command.linkType(),
+        command.link(),
+        command.imageUrls(),
+        adminId,
+        now);
+  }
+
+  /** 작성자·수정자 이름을 한 번에 읽는다. 지워진 계정은 결과에 없다. */
+  private Map<Long, NoticeAuthor> findAuthors(Long... adminIds) {
+    List<Long> ids = Stream.of(adminIds).filter(Objects::nonNull).distinct().toList();
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    return adminAccountRepositoryPort.findAllByIds(ids).stream()
+        .map(NoticeAuthor::from)
+        .collect(Collectors.toMap(NoticeAuthor::id, Function.identity()));
+  }
+
+  private static NoticeAuthor authorOf(Map<Long, NoticeAuthor> authors, Long adminId) {
+    return Objects.isNull(adminId) ? null : authors.get(adminId);
   }
 
   /** 발송까지 1분 이하가 남은 예약은 수정·삭제를 막는다. 이때 발송 후로 보고 본문만 바꾸면 곧 나갈 푸시에 옛 문구가 남는다. */
@@ -287,10 +369,16 @@ public class OfficialNoticeService {
   /**
    * 예약 시각은 발송 직전 잠금 구간(1분) 뒤여야 한다. 더 가까우면 EventBridge 생성이 끝날 때 cron 시각이 지나 발송되지 않을 수 있고, 만들자마자 잠금
    * 구간에 들어간다.
+   *
+   * <p>시각은 08:00부터 20:59까지만 받는다(어드민 디자인의 예약 불가 시간). 작성(예약)과 일시를 바꾼 수정에만 적용한다.
    */
   private static LocalDateTime requireSchedulable(LocalDateTime intendedAt, LocalDateTime now) {
     if (!intendedAt.isAfter(now.plusMinutes(LOCKED_MINUTES_BEFORE_SEND))) {
       throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_SCHEDULE_TIME);
+    }
+    LocalTime time = intendedAt.toLocalTime();
+    if (time.isBefore(SCHEDULE_WINDOW_START) || !time.isBefore(SCHEDULE_WINDOW_END)) {
+      throw new OfficialNoticeException(OfficialNoticeFailure.INVALID_NOTICE_SCHEDULE_TIME_WINDOW);
     }
     return intendedAt;
   }
@@ -337,7 +425,8 @@ public class OfficialNoticeService {
         case ACTIVE ->
             AlarmTarget.partialForActive(
                 generation, Objects.nonNull(part) ? part : AlarmTargetPart.ALL, null);
-        case CSV -> AlarmTarget.partialForCsv(generation, targetList);
+          // 같은 id가 여러 번 와도 push는 한 번만 보낸다. 대상 인원(targetCount)이 부풀지 않게 저장할 때 거른다.
+        case CSV -> AlarmTarget.partialForCsv(generation, targetList.stream().distinct().toList());
       };
     }
   }
@@ -353,11 +442,52 @@ public class OfficialNoticeService {
 
   /**
    * @param status 조회 시각 기준 상태
+   * @param targetCount 발송 대상 인원(저장한 대상 수). 전체 발송(ALL)은 push가 토픽으로 앱 사용자 전원에게 보내 서버가 수신자 수를 정할 수 없어
+   *     null
+   * @param editedAfterSend 첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt). 즉시 발송도 intendedAt이 발송
+   *     시각이다
    */
-  public record NoticeView(OfficialNotice notice, Alarm alarm, AlarmStatus status) {
+  public record NoticeView(
+      OfficialNotice notice,
+      Alarm alarm,
+      AlarmStatus status,
+      Integer targetCount,
+      boolean editedAfterSend) {
 
     static NoticeView of(OfficialNotice notice, Alarm alarm, LocalDateTime now) {
-      return new NoticeView(notice, alarm, alarm.statusAt(now));
+      return new NoticeView(
+          notice,
+          alarm,
+          alarm.statusAt(now),
+          targetCountOf(alarm.target()),
+          isEditedAfterSend(notice, alarm, now));
+    }
+
+    private static Integer targetCountOf(AlarmTarget target) {
+      if (AlarmTargetType.ALL.equals(target.targetType()) || Objects.isNull(target.targetIds())) {
+        return null;
+      }
+      return target.targetIds().size();
+    }
+
+    private static boolean isEditedAfterSend(
+        OfficialNotice notice, Alarm alarm, LocalDateTime now) {
+      return alarm.isSent(now)
+          && Objects.nonNull(notice.updatedAt())
+          && notice.updatedAt().isAfter(alarm.intendedAt());
+    }
+  }
+
+  /**
+   * @param createdBy 작성한 관리자. 작성자를 기록하기 전에 만든 공지나 지워진 계정이면 null
+   * @param updatedBy 마지막으로 수정한 관리자(발송 전 공지의 일시만 바꾼 경우 포함). 작성 때는 작성자와 같다
+   */
+  public record NoticeDetailView(NoticeView view, NoticeAuthor createdBy, NoticeAuthor updatedBy) {}
+
+  public record NoticeAuthor(long id, String name) {
+
+    static NoticeAuthor from(AdminAccount account) {
+      return new NoticeAuthor(account.id(), account.name());
     }
   }
 

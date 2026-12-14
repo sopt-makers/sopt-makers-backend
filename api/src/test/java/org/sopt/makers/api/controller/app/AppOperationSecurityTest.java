@@ -83,7 +83,7 @@ class AppOperationSecurityTest {
     when(notices.getReceivedNotice(2L, 1L))
         .thenReturn(
             new OfficialNotice(
-                1L, "제목", "본문", AlarmLinkType.NONE, null, List.of(), null, null, null));
+                1L, "제목", "본문", AlarmLinkType.NONE, null, List.of(), null, null, null, null, null));
     when(tokenService.parse("Bearer admin"))
         .thenAnswer(
             invocation ->

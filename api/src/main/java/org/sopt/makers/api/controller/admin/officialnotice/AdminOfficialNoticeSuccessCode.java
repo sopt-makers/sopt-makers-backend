@@ -15,6 +15,7 @@ public enum AdminOfficialNoticeSuccessCode implements SuccessCode {
   SUCCESS_UPDATE_NOTICE(200, "공지 수정 성공"),
   SUCCESS_DELETE_NOTICE(200, "공지 삭제 성공"),
   SUCCESS_CREATE_NOTICE_IMAGE_UPLOAD_URL(200, "공지 이미지 업로드 URL 발급 성공"),
+  SUCCESS_GET_NOTICE_TARGET_COUNT(200, "공지 발송 대상 인원 조회 성공"),
   SUCCESS_SEND_NOTICE(201, "공지 즉시 발송 성공"),
   SUCCESS_SCHEDULE_NOTICE(201, "공지 예약 발송 성공");
 

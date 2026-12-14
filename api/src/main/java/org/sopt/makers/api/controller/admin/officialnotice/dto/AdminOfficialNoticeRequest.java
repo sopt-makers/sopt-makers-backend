@@ -75,15 +75,18 @@ public sealed interface AdminOfficialNoticeRequest
     }
   }
 
-  /** 공지 수정. 발송 대상은 바꿀 수 없다. 발송 일시는 기존 값과 다를 때만 변경으로 보므로, 폼이 기존 값을 그대로 보내도 된다. */
+  /**
+   * 공지 수정. 발송 대상은 바꿀 수 없다. 발송 전 공지는 기존 일시를 그대로 보내도 변경으로 보지 않는다. 발송된 공지(예약 시각이 지난 공지 포함)에는 일시를 보내지
+   * 않는다. 하나라도 오면 값과 관계없이 400(NOTICE_ALREADY_SENT)이다.
+   */
   record UpdateRequest(
       @NotBlank @Size(max = 255) String title,
       @NotBlank String content,
       @NotNull AlarmLinkType linkType,
       String link,
       @Schema(description = "최종 이미지 URL 목록(최대 6장). 빠진 이미지는 공지에서 빠진다") List<String> imageUrls,
-      @Schema(description = "예약 발송 날짜(yyyy-MM-dd). 발송 전 공지의 일시를 바꿀 때만 보낸다") String postDate,
-      @Schema(description = "예약 발송 시각(HH:mm). 발송 전 공지의 일시를 바꿀 때만 보낸다") String postTime)
+      @Schema(description = "예약 발송 날짜(yyyy-MM-dd). 발송 전 공지에만 보낸다. 발송된 공지에 보내면 400") String postDate,
+      @Schema(description = "예약 발송 시각(HH:mm). 발송 전 공지에만 보낸다. 발송된 공지에 보내면 400") String postTime)
       implements AdminOfficialNoticeRequest {
 
     public UpdateNoticeCommand toCommand() {
