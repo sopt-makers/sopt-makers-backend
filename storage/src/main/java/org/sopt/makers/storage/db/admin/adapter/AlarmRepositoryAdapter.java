@@ -1,10 +1,13 @@
 package org.sopt.makers.storage.db.admin.adapter;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmStatus;
+import org.sopt.makers.domain.admin.alarm.NoticeReminderSummary;
 import org.sopt.makers.domain.admin.alarm.exception.AlarmException;
 import org.sopt.makers.domain.admin.alarm.exception.AlarmFailure;
 import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
@@ -46,7 +49,7 @@ public class AlarmRepositoryAdapter implements AlarmRepositoryPort {
 
   @Override
   public Optional<Alarm> findByNoticeId(long noticeId) {
-    return alarmJpaRepository.findByNoticeId(noticeId).map(AlarmEntity::toDomain);
+    return alarmJpaRepository.findByNoticeIdAndIsReminderFalse(noticeId).map(AlarmEntity::toDomain);
   }
 
   /** 잠금은 호출한 트랜잭션이 끝날 때 풀린다. 트랜잭션 밖에서 부르면 바로 풀리므로 막는다. */
@@ -54,6 +57,14 @@ public class AlarmRepositoryAdapter implements AlarmRepositoryPort {
   @Transactional(propagation = Propagation.MANDATORY)
   public Optional<Alarm> findByNoticeIdForUpdate(long noticeId) {
     return alarmJpaRepository.findByNoticeIdForUpdate(noticeId).map(AlarmEntity::toDomain);
+  }
+
+  @Override
+  public Map<Long, NoticeReminderSummary> findReminderSummaries(Collection<Long> noticeIds) {
+    if (noticeIds.isEmpty()) {
+      return Map.of();
+    }
+    return alarmJpaRepository.findReminderSummaries(noticeIds);
   }
 
   @Override

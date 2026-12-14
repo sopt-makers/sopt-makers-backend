@@ -113,6 +113,28 @@ class OfficialNoticeRepositoryAdapterTest {
     assertThat(alarmAdapter.findByNoticeIdForUpdate(noticeId + 100)).isEmpty();
   }
 
+  @Test
+  @DisplayName("목록·개수와 첫 발송 조회(잠금 포함)는 리마인드 행을 보지 않는다")
+  void ignoresReminders() {
+    long noticeId = saveReserved(37, NOW.minusHours(1));
+    Alarm firstSend = alarmAdapter.findByNoticeId(noticeId).orElseThrow();
+    alarmAdapter.save(Alarm.noticeReminder(firstSend, PUSH, NOW.minusMinutes(30)));
+    alarmAdapter.save(Alarm.noticeReminder(firstSend, PUSH, NOW.minusMinutes(10)));
+    clear();
+
+    assertThat(ids(noticeAdapter.findAllWithAlarm(null, null, NOW, 0, 20)))
+        .containsExactly(noticeId);
+    assertThat(noticeAdapter.count(null, null, NOW)).isEqualTo(1);
+    assertThat(alarmAdapter.findByNoticeId(noticeId))
+        .get()
+        .extracting(Alarm::id)
+        .isEqualTo(firstSend.id());
+    assertThat(alarmAdapter.findByNoticeIdForUpdate(noticeId))
+        .get()
+        .extracting(Alarm::id)
+        .isEqualTo(firstSend.id());
+  }
+
   private long saveReserved(int generation, LocalDateTime intendedAt) {
     OfficialNotice saved = noticeAdapter.save(notice(List.of()));
     alarmAdapter.save(

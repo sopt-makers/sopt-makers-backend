@@ -107,7 +107,9 @@ class AdminOfficialNoticeSecurityTest {
         Arguments.of(HttpMethod.GET, BASE),
         Arguments.of(HttpMethod.GET, BASE + "/1"),
         Arguments.of(HttpMethod.PUT, BASE + "/1"),
-        Arguments.of(HttpMethod.DELETE, BASE + "/1"));
+        Arguments.of(HttpMethod.DELETE, BASE + "/1"),
+        Arguments.of(HttpMethod.GET, BASE + "/target-count?targetType=ACTIVE"),
+        Arguments.of(HttpMethod.POST, BASE + "/1/reminders"));
   }
 
   @Configuration

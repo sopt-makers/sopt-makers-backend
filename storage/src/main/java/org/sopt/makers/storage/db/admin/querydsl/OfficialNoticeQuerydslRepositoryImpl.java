@@ -26,7 +26,7 @@ public class OfficialNoticeQuerydslRepositoryImpl implements OfficialNoticeQuery
         .select(officialNoticeEntity, alarmEntity)
         .from(officialNoticeEntity)
         .join(alarmEntity)
-        .on(alarmEntity.noticeId.eq(officialNoticeEntity.id))
+        .on(firstSendOf())
         .where(
             officialNoticeEntity.deletedAt.isNull(),
             generationEq(generation),
@@ -50,13 +50,18 @@ public class OfficialNoticeQuerydslRepositoryImpl implements OfficialNoticeQuery
             .select(officialNoticeEntity.count())
             .from(officialNoticeEntity)
             .join(alarmEntity)
-            .on(alarmEntity.noticeId.eq(officialNoticeEntity.id))
+            .on(firstSendOf())
             .where(
                 officialNoticeEntity.deletedAt.isNull(),
                 generationEq(generation),
                 statusAt(status, now))
             .fetchOne();
     return nonNull(count) ? Math.toIntExact(count) : 0;
+  }
+
+  /** 공지의 첫 발송. 리마인드 행까지 조인하면 공지가 리마인드 횟수만큼 중복된다. */
+  private static BooleanExpression firstSendOf() {
+    return alarmEntity.noticeId.eq(officialNoticeEntity.id).and(alarmEntity.isReminder.isFalse());
   }
 
   private BooleanExpression generationEq(Integer generation) {

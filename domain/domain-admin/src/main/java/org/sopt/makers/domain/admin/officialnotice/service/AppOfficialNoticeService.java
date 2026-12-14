@@ -23,7 +23,7 @@ public class AppOfficialNoticeService {
 
   /**
    * 받은 사람만 볼 수 있다. 없음·삭제됨·발송 전·대상 아님은 모두 같은 404로 응답해 공지가 있는지조차 드러내지 않는다. 앱 알림함 기록 대신 발송
-   * 대상(alarms.targets)으로 수신자를 확인한다(레거시와 같은 기준).
+   * 대상(alarms.targets)으로 수신자를 확인한다(레거시와 같은 기준). 리마인드는 첫 발송의 대상을 그대로 쓰므로 첫 발송만 본다.
    */
   public OfficialNotice getReceivedNotice(long userId, long noticeId) {
     OfficialNotice notice =

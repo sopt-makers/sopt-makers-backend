@@ -7,6 +7,8 @@ import java.util.Objects;
  * 알림 발송 기록.
  *
  * @param noticeId 공식 공지의 발송이면 공지 ID, 일반 알림이면 null
+ * @param isReminder 공식 공지의 리마인드 발송이면 true. 첫 발송은 공지당 하나이고(alarms.notice_id 부분 UNIQUE는 리마인드가 아닌 행만
+ *     본다), 리마인드는 같은 공지에 여러 행으로 쌓인다. 공지의 발송 상태·수정·삭제는 첫 발송만 기준으로 한다
  */
 public record Alarm(
     Long id,
@@ -17,7 +19,22 @@ public record Alarm(
     LocalDateTime intendedAt,
     LocalDateTime sendAt,
     LocalDateTime createdAt,
-    Long noticeId) {
+    Long noticeId,
+    boolean isReminder) {
+
+  /** 리마인드가 아닌 발송. */
+  public Alarm(
+      Long id,
+      AlarmStatus status,
+      AlarmType type,
+      AlarmTarget target,
+      AlarmContent content,
+      LocalDateTime intendedAt,
+      LocalDateTime sendAt,
+      LocalDateTime createdAt,
+      Long noticeId) {
+    this(id, status, type, target, content, intendedAt, sendAt, createdAt, noticeId, false);
+  }
 
   public static Alarm instant(AlarmTarget target, AlarmContent content) {
     return new Alarm(
@@ -46,14 +63,51 @@ public record Alarm(
         null);
   }
 
+  /**
+   * 발송된 공지의 리마인드. 첫 발송과 같은 대상에게 즉시 보낸다. 대상은 첫 발송 때 풀어 둔 targets를 그대로 쓴다(다시 계산하지 않는다). 다시 계산하면 그 사이
+   * 들어온 회원이 푸시만 받고 상세는 404가 된다.
+   */
+  public static Alarm noticeReminder(
+      Alarm firstSend, AlarmContent content, LocalDateTime remindedAt) {
+    return new Alarm(
+        null,
+        AlarmStatus.COMPLETED,
+        AlarmType.INSTANT,
+        firstSend.target(),
+        content,
+        remindedAt,
+        null,
+        null,
+        firstSend.noticeId(),
+        true);
+  }
+
   public Alarm withTarget(AlarmTarget resolvedTarget) {
     return new Alarm(
-        id, status, type, resolvedTarget, content, intendedAt, sendAt, createdAt, noticeId);
+        id,
+        status,
+        type,
+        resolvedTarget,
+        content,
+        intendedAt,
+        sendAt,
+        createdAt,
+        noticeId,
+        isReminder);
   }
 
   public Alarm withNoticeId(long linkedNoticeId) {
     return new Alarm(
-        id, status, type, target, content, intendedAt, sendAt, createdAt, linkedNoticeId);
+        id,
+        status,
+        type,
+        target,
+        content,
+        intendedAt,
+        sendAt,
+        createdAt,
+        linkedNoticeId,
+        isReminder);
   }
 
   public Alarm complete(LocalDateTime successAt) {
@@ -66,13 +120,23 @@ public record Alarm(
         intendedAt,
         successAt,
         createdAt,
-        noticeId);
+        noticeId,
+        isReminder);
   }
 
   /** 발송 전 예약 알림의 푸시 문구와 발송 시각을 바꾼다. */
   public Alarm reschedule(AlarmContent newContent, LocalDateTime newIntendedAt) {
     return new Alarm(
-        id, status, type, target, newContent, newIntendedAt, sendAt, createdAt, noticeId);
+        id,
+        status,
+        type,
+        target,
+        newContent,
+        newIntendedAt,
+        sendAt,
+        createdAt,
+        noticeId,
+        isReminder);
   }
 
   public boolean isNoticeAlarm() {
