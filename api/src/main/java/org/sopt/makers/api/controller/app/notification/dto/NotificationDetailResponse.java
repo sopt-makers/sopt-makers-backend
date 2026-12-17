@@ -13,7 +13,9 @@ public record NotificationDetailResponse(
     @Schema(description = "웹으로 열 주소. 없으면 null", example = "https://sopt.org") String webLink,
     @Schema(description = "알림이 만들어진 일시", example = "2026-09-19T14:00:00") LocalDateTime createdAt,
     @Schema(description = "알림이 마지막으로 바뀐 일시", example = "2026-09-19T14:00:00")
-        LocalDateTime updatedAt) {
+        LocalDateTime updatedAt,
+    @Schema(description = "공식 공지 아이디. 공식 공지가 아니면 null", example = "4242", nullable = true)
+        Long noticeId) {
 
   public static NotificationDetailResponse of(Notification notification) {
     return new NotificationDetailResponse(
@@ -24,6 +26,7 @@ public record NotificationDetailResponse(
         notification.deepLink(),
         notification.webLink(),
         notification.createdAt(),
-        notification.updatedAt());
+        notification.updatedAt(),
+        notification.noticeId());
   }
 }
