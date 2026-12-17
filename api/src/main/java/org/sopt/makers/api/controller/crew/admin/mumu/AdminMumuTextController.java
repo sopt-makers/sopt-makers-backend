@@ -8,13 +8,15 @@ import static org.sopt.makers.api.controller.crew.admin.mumu.AdminMumuTextSucces
 import jakarta.validation.Valid;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.api.common.factory.ResponseFactory;
-import org.sopt.makers.api.controller.crew.admin.mumu.dto.MumuTextResponse;
+import org.sopt.makers.api.controller.crew.admin.mumu.dto.AdminMumuTextResponse;
 import org.sopt.makers.api.controller.crew.admin.mumu.dto.MumuTextUpsertRequest;
 import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.crew.mumu.MumuText;
 import org.sopt.makers.domain.crew.mumu.service.MumuTextService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -35,35 +38,38 @@ public class AdminMumuTextController implements AdminMumuTextApi {
 
   @Override
   @GetMapping
-  public ResponseEntity<BaseResponse<?>> getMumuTexts() {
+  public ResponseEntity<BaseResponse<List<AdminMumuTextResponse>>> getMumuTexts() {
     LocalDateTime now = LocalDateTime.now(clock);
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MUMU_TEXTS,
-        mumuTextService.findAll().stream().map(text -> MumuTextResponse.from(text, now)).toList());
+        mumuTextService.findAll().stream()
+            .map(text -> AdminMumuTextResponse.from(text, now))
+            .toList());
   }
 
   @Override
   @PostMapping
-  public ResponseEntity<BaseResponse<?>> createMumuText(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<AdminMumuTextResponse>> createMumuText(
       @Valid @RequestBody MumuTextUpsertRequest request) {
     MumuText text = mumuTextService.create(request.toCommand());
-    return ResponseFactory.success(
-        CREATE_MUMU_TEXT, MumuTextResponse.from(text, LocalDateTime.now(clock)));
+    return ResponseFactory.typedSuccess(
+        CREATE_MUMU_TEXT, AdminMumuTextResponse.from(text, LocalDateTime.now(clock)));
   }
 
   @Override
   @PatchMapping("/{mumuTextId}")
-  public ResponseEntity<BaseResponse<?>> updateMumuText(
+  public ResponseEntity<BaseResponse<AdminMumuTextResponse>> updateMumuText(
       @PathVariable Long mumuTextId, @Valid @RequestBody MumuTextUpsertRequest request) {
     MumuText text = mumuTextService.update(mumuTextId, request.toCommand());
-    return ResponseFactory.success(
-        UPDATE_MUMU_TEXT, MumuTextResponse.from(text, LocalDateTime.now(clock)));
+    return ResponseFactory.typedSuccess(
+        UPDATE_MUMU_TEXT, AdminMumuTextResponse.from(text, LocalDateTime.now(clock)));
   }
 
   @Override
   @DeleteMapping("/{mumuTextId}")
-  public ResponseEntity<BaseResponse<?>> deleteMumuText(@PathVariable Long mumuTextId) {
+  public ResponseEntity<BaseResponse<Void>> deleteMumuText(@PathVariable Long mumuTextId) {
     mumuTextService.delete(mumuTextId);
-    return ResponseFactory.success(DELETE_MUMU_TEXT);
+    return ResponseFactory.typedSuccess(DELETE_MUMU_TEXT);
   }
 }
