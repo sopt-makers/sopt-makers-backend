@@ -86,4 +86,11 @@ public class AdminAlarmController implements AdminAlarmApi {
     alarmService.updateAlarmStatus(alarmId, request.sendAt());
     return ResponseFactory.success(SUCCESS_UPDATE_ALARM_STATUS);
   }
+
+  @Override
+  @PatchMapping("/{alarmId}/failure")
+  public ResponseEntity<BaseResponse<?>> markAlarmFailed(@PathVariable long alarmId) {
+    alarmService.markFailed(alarmId);
+    return ResponseFactory.success(SUCCESS_UPDATE_ALARM_STATUS);
+  }
 }

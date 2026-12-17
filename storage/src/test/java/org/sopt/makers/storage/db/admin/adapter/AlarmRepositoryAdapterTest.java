@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
 import org.sopt.makers.domain.admin.alarm.AlarmContent;
+import org.sopt.makers.domain.admin.alarm.AlarmStatus;
 import org.sopt.makers.domain.admin.alarm.AlarmTarget;
 import org.sopt.makers.domain.admin.alarm.NoticeReminderSummary;
 import org.sopt.makers.storage.support.AdminJpaTestConfig;
@@ -96,6 +97,20 @@ class AlarmRepositoryAdapterTest {
     assertThat(summaries).containsOnlyKeys(7L);
     assertThat(summaries.get(7L)).isEqualTo(new NoticeReminderSummary(2, AT.plusHours(2)));
     assertThat(adapter.findReminderSummaries(List.of())).isEmpty();
+  }
+
+  @Test
+  @DisplayName("알림을 잠금 조회로 찾고, 실패로 바꾼 상태를 저장한다")
+  void savesFailedAlarm() {
+    Alarm saved =
+        adapter.save(Alarm.scheduled(AlarmTarget.all(37), NOTICE_PUSH, AT).withNoticeId(7L));
+    clear();
+
+    adapter.save(adapter.findByIdForUpdate(saved.id()).orElseThrow().fail());
+    clear();
+
+    assertThat(adapter.findById(saved.id()).orElseThrow().status()).isEqualTo(AlarmStatus.FAILED);
+    assertThat(adapter.findByIdForUpdate(saved.id() + 100)).isEmpty();
   }
 
   private void clear() {

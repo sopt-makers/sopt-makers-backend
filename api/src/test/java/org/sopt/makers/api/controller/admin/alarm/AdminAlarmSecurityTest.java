@@ -88,6 +88,14 @@ class AdminAlarmSecurityTest {
     verifyNoInteractions(tokenService);
   }
 
+  @Test
+  @DisplayName("예약 발송 실패 결과는 JWT 없이 수신한다")
+  void acceptsDeliveryFailure() throws Exception {
+    mvc.perform(patch(BASE + "/1/failure")).andExpect(status().isNoContent());
+    verify(service).markFailed(1L);
+    verifyNoInteractions(tokenService);
+  }
+
   @ParameterizedTest
   @MethodSource("adminRoutes")
   @DisplayName("일반 사용자 토큰으로는 알림 관리 API에 접근할 수 없다")
@@ -111,7 +119,8 @@ class AdminAlarmSecurityTest {
         Arguments.of(HttpMethod.POST, BASE + "/send"),
         Arguments.of(HttpMethod.POST, BASE + "/schedule"),
         Arguments.of(HttpMethod.GET, BASE + "/1"),
-        Arguments.of(HttpMethod.DELETE, BASE + "/1"));
+        Arguments.of(HttpMethod.DELETE, BASE + "/1"),
+        Arguments.of(HttpMethod.GET, BASE + "/1/failure"));
   }
 
   @Configuration

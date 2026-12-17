@@ -1,6 +1,7 @@
 package org.sopt.makers.domain.admin.alarm.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +22,9 @@ import org.sopt.makers.domain.admin.alarm.AlarmStatus;
 import org.sopt.makers.domain.admin.alarm.AlarmTarget;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.sopt.makers.domain.admin.alarm.AlarmType;
+import org.sopt.makers.domain.admin.alarm.NoticeReminderSummary;
 import org.sopt.makers.domain.admin.alarm.exception.AlarmException;
+import org.sopt.makers.domain.admin.alarm.exception.AlarmFailure;
 import org.sopt.makers.domain.admin.alarm.port.AlarmInstantSenderPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleDeleterPort;
@@ -138,5 +142,83 @@ class AlarmServiceTest {
 
     verify(repository).delete(instant);
     verifyNoInteractions(scheduleDeleter);
+  }
+
+  private static final AlarmContent NOTICE_PUSH =
+      AlarmContent.withoutLink("제목", "본문", AlarmCategory.OFFICIAL_NOTICE);
+
+  private static Alarm passedReservation(Long noticeId) {
+    return new Alarm(
+        3L,
+        AlarmStatus.SCHEDULED,
+        AlarmType.RESERVED,
+        AlarmTarget.all(37),
+        NOTICE_PUSH,
+        LocalDateTime.now().minusMinutes(1),
+        null,
+        null,
+        noticeId);
+  }
+
+  @Test
+  @DisplayName("예약 시각이 지난 예약 발송의 실패 콜백을 받으면 FAILED로 저장한다")
+  void marksFailed() {
+    Alarm alarm = passedReservation(7L);
+    when(repository.findByIdForUpdate(3L)).thenReturn(Optional.of(alarm));
+    when(repository.findReminderSummaries(List.of(7L))).thenReturn(Map.of());
+
+    service.markFailed(3L);
+
+    verify(repository).save(alarm.fail());
+  }
+
+  @Test
+  @DisplayName("일반 예약 알림은 리마인드를 조회하지 않고 FAILED로 저장한다")
+  void marksGeneralAlarmFailed() {
+    Alarm alarm = passedReservation(null);
+    when(repository.findByIdForUpdate(3L)).thenReturn(Optional.of(alarm));
+
+    service.markFailed(3L);
+
+    verify(repository).save(alarm.fail());
+    verify(repository, never()).findReminderSummaries(any());
+  }
+
+  @Test
+  @DisplayName("리마인드가 이미 나간 공지의 첫 발송은 실패로 바꾸지 않는다")
+  void rejectsFailureAfterReminder() {
+    when(repository.findByIdForUpdate(3L)).thenReturn(Optional.of(passedReservation(7L)));
+    when(repository.findReminderSummaries(List.of(7L)))
+        .thenReturn(Map.of(7L, new NoticeReminderSummary(1, LocalDateTime.now())));
+
+    assertThatThrownBy(() -> service.markFailed(3L))
+        .isInstanceOf(AlarmException.class)
+        .extracting("error")
+        .isEqualTo(AlarmFailure.INVALID_ALARM_FAILURE_CALLBACK);
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("성공 콜백을 받은 예약은 실패로 바꾸지 않는다")
+  void rejectsFailureAfterSuccess() {
+    when(repository.findByIdForUpdate(3L))
+        .thenReturn(Optional.of(passedReservation(7L).complete(LocalDateTime.now())));
+
+    assertThatThrownBy(() -> service.markFailed(3L))
+        .isInstanceOf(AlarmException.class)
+        .extracting("error")
+        .isEqualTo(AlarmFailure.INVALID_ALARM_FAILURE_CALLBACK);
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("없는 알림의 실패 콜백은 404다")
+  void rejectsFailureOfMissingAlarm() {
+    when(repository.findByIdForUpdate(3L)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.markFailed(3L))
+        .isInstanceOf(AlarmException.class)
+        .extracting("error")
+        .isEqualTo(AlarmFailure.NOT_FOUND_ALARM);
   }
 }

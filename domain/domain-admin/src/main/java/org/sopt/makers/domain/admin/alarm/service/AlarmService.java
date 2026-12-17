@@ -112,6 +112,34 @@ public class AlarmService {
     alarmRepositoryPort.save(alarm.complete(sendAtDateTime));
   }
 
+  /**
+   * push가 예약 발송 실패(전원 실패, 토큰 보유 대상 0명, 처리 중 예외)를 알려 올 때 부른다. 받는 조건은 {@link
+   * Alarm#canReceiveFailureCallback}이고, 이미 FAILED면 그대로 성공으로 본다(콜백 재시도). FAILED인 공지 발송은 앱 상세가 404이고
+   * 리마인드할 수 없다.
+   *
+   * <p>레거시와 달리 리마인드가 이미 나간 공지는 거절한다. 예약 시각이 지나면 성공 콜백 전에도 리마인드를 보낼 수 있는데, 그 뒤 첫 발송을 FAILED로 바꾸면
+   * 리마인드를 받은 사람이 상세에서 404를 보고 목록에는 리마인드 횟수가 있는 FAILED 공지가 남는다. 리마인드와 같은 첫 발송 행을 잠가 차례로 처리하므로, 잠금을
+   * 얻은 뒤 읽는 리마인드 집계에는 먼저 끝난 리마인드가 보인다.
+   */
+  @Transactional
+  public void markFailed(long alarmId) {
+    Alarm alarm =
+        alarmRepositoryPort
+            .findByIdForUpdate(alarmId)
+            .orElseThrow(() -> new AlarmException(AlarmFailure.NOT_FOUND_ALARM));
+    if (!alarm.canReceiveFailureCallback(LocalDateTime.now()) || hasReminder(alarm)) {
+      throw new AlarmException(AlarmFailure.INVALID_ALARM_FAILURE_CALLBACK);
+    }
+    alarmRepositoryPort.save(alarm.fail());
+  }
+
+  private boolean hasReminder(Alarm alarm) {
+    return alarm.isNoticeAlarm()
+        && alarmRepositoryPort
+            .findReminderSummaries(List.of(alarm.noticeId()))
+            .containsKey(alarm.noticeId());
+  }
+
   private List<String> extractTargetIds(AlarmTarget target) {
     return alarmTargetResolver.resolveTargetIds(target, target.generation());
   }
