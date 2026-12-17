@@ -9,6 +9,11 @@ import org.sopt.makers.core.code.SuccessCode;
 @Getter
 @RequiredArgsConstructor(access = PRIVATE)
 public enum MeetingSuccessCode implements SuccessCode {
+  GET_PROFILE(200, "내 프로필을 조회했습니다."),
+  GET_USERS(200, "사용자 목록을 조회했습니다."),
+  GET_APPLICATIONS(200, "내 신청 내역을 조회했습니다."),
+  GET_CSV(200, "신청자 CSV를 생성했습니다."),
+  GET_UPLOAD(200, "업로드 URL을 발급했습니다."),
   CREATE_MEETING(201, "모임 생성에 성공했습니다."),
   UPDATE_MEETING(200, "모임 수정에 성공했습니다."),
   DELETE_MEETING(200, "모임 삭제에 성공했습니다."),
