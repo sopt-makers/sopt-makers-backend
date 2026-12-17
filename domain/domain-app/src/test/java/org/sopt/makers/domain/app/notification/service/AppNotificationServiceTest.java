@@ -12,6 +12,7 @@ import static org.sopt.makers.domain.app.notification.exception.NotificationFail
 import static org.sopt.makers.domain.app.notification.exception.NotificationFailure.NOT_FOUND_NOTIFICATION;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +23,8 @@ import org.sopt.makers.domain.app.notification.NotificationType;
 import org.sopt.makers.domain.app.notification.RegisterNotificationCommand;
 import org.sopt.makers.domain.app.notification.exception.NotificationException;
 import org.sopt.makers.domain.app.notification.support.InMemoryNotificationRepositoryPort;
+import org.sopt.makers.domain.user.NoticeMemberProfile;
+import org.sopt.makers.domain.user.port.AppNotificationUserPort;
 
 @DisplayName("AppNotificationService 테스트")
 class AppNotificationServiceTest {
@@ -33,7 +36,7 @@ class AppNotificationServiceTest {
   void setUp() {
     notificationRepositoryPort = new InMemoryNotificationRepositoryPort();
     appNotificationService =
-        new AppNotificationService(notificationRepositoryPort, () -> List.of(1L, 2L, 3L));
+        new AppNotificationService(notificationRepositoryPort, new FakeAppNotificationUserPort());
   }
 
   @Test
@@ -277,5 +280,18 @@ class AppNotificationServiceTest {
         false,
         null,
         null);
+  }
+
+  private static final class FakeAppNotificationUserPort implements AppNotificationUserPort {
+
+    @Override
+    public List<Long> findAllUserIds() {
+      return List.of(1L, 2L, 3L);
+    }
+
+    @Override
+    public List<NoticeMemberProfile> findNoticeMemberProfiles(Collection<Long> userIds) {
+      return List.of();
+    }
   }
 }

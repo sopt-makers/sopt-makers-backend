@@ -49,9 +49,11 @@ import org.sopt.makers.domain.app.playground.service.PlaygroundPostCacheService;
 import org.sopt.makers.domain.app.soptamp.SoptampMode;
 import org.sopt.makers.domain.user.Activity;
 import org.sopt.makers.domain.user.ActivityList;
+import org.sopt.makers.domain.user.NoticeMemberProfile;
 import org.sopt.makers.domain.user.Profile;
 import org.sopt.makers.domain.user.Role;
 import org.sopt.makers.domain.user.User;
+import org.sopt.makers.domain.user.port.AppNotificationUserPort;
 import org.springframework.data.domain.Pageable;
 
 @DisplayName("HomeFacade 테스트")
@@ -100,7 +102,7 @@ class HomeFacadeTest {
             new AppServiceService(appServicePort),
             new AppServiceBadgeService(badgeManagers),
             new OperationConfigService(operationConfigPort),
-            new AppNotificationService(notificationPort, List::of),
+            new AppNotificationService(notificationPort, new FakeAppNotificationUserPort()),
             new PlaygroundPostCacheService(postCachePort),
             new SoptampMode(false),
             published::add,
@@ -382,5 +384,18 @@ class HomeFacadeTest {
 
     @Override
     public void deleteAllByUserId(Long userId) {}
+  }
+
+  private static final class FakeAppNotificationUserPort implements AppNotificationUserPort {
+
+    @Override
+    public List<Long> findAllUserIds() {
+      return List.of();
+    }
+
+    @Override
+    public List<NoticeMemberProfile> findNoticeMemberProfiles(Collection<Long> userIds) {
+      return List.of();
+    }
   }
 }
