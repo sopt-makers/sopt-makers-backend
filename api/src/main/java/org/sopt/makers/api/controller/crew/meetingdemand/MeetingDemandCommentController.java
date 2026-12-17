@@ -21,6 +21,7 @@ import org.sopt.makers.api.controller.crew.meetingdemand.dto.UpdateMeetingDemand
 import org.sopt.makers.api.controller.crew.meetingdemand.dto.UpdateMeetingDemandCommentResponse;
 import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.crew.meeting.demand.service.MeetingDemandCommentService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -41,11 +43,11 @@ public class MeetingDemandCommentController implements MeetingDemandCommentApi {
 
   @Override
   @GetMapping("/{meetingDemandId}/comments")
-  public ResponseEntity<BaseResponse<?>> getComments(
+  public ResponseEntity<BaseResponse<MeetingDemandCommentPageResponse>> getComments(
       @PathVariable Long meetingDemandId,
       @Valid @ModelAttribute GetMeetingDemandCommentsRequest request,
       @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETING_DEMAND_COMMENTS,
         MeetingDemandCommentPageResponse.from(
             commentService.findComments(
@@ -54,11 +56,12 @@ public class MeetingDemandCommentController implements MeetingDemandCommentApi {
 
   @Override
   @PostMapping("/{meetingDemandId}/comments")
-  public ResponseEntity<BaseResponse<?>> createComment(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<CreateMeetingDemandCommentResponse>> createComment(
       @PathVariable Long meetingDemandId,
       @Valid @RequestBody CreateMeetingDemandCommentRequest request,
       @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         CREATE_MEETING_DEMAND_COMMENT,
         CreateMeetingDemandCommentResponse.from(
             commentService.createComment(meetingDemandId, request.toCommand(), userId)));
@@ -66,11 +69,11 @@ public class MeetingDemandCommentController implements MeetingDemandCommentApi {
 
   @Override
   @PutMapping("/comments/{commentId}")
-  public ResponseEntity<BaseResponse<?>> updateComment(
+  public ResponseEntity<BaseResponse<UpdateMeetingDemandCommentResponse>> updateComment(
       @PathVariable Long commentId,
       @Valid @RequestBody UpdateMeetingDemandCommentRequest request,
       @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         UPDATE_MEETING_DEMAND_COMMENT,
         UpdateMeetingDemandCommentResponse.from(
             commentService.updateComment(commentId, request.contents(), userId)));
@@ -78,17 +81,17 @@ public class MeetingDemandCommentController implements MeetingDemandCommentApi {
 
   @Override
   @DeleteMapping("/comments/{commentId}")
-  public ResponseEntity<BaseResponse<?>> deleteComment(
+  public ResponseEntity<BaseResponse<Void>> deleteComment(
       @PathVariable Long commentId, @CurrentUserId Long userId) {
     commentService.deleteComment(commentId, userId);
-    return ResponseFactory.success(DELETE_MEETING_DEMAND_COMMENT);
+    return ResponseFactory.typedSuccess(DELETE_MEETING_DEMAND_COMMENT);
   }
 
   @Override
   @PostMapping("/comments/{commentId}/like")
-  public ResponseEntity<BaseResponse<?>> toggleCommentLike(
+  public ResponseEntity<BaseResponse<ToggleMeetingDemandCommentLikeResponse>> toggleCommentLike(
       @PathVariable Long commentId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         TOGGLE_MEETING_DEMAND_COMMENT_LIKE,
         new ToggleMeetingDemandCommentLikeResponse(
             commentService.toggleCommentLike(commentId, userId)));
@@ -96,9 +99,10 @@ public class MeetingDemandCommentController implements MeetingDemandCommentApi {
 
   @Override
   @PostMapping("/comments/{commentId}/report")
-  public ResponseEntity<BaseResponse<?>> reportComment(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<MeetingDemandReportResponse>> reportComment(
       @PathVariable Long commentId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         REPORT_MEETING_DEMAND_COMMENT,
         MeetingDemandReportResponse.from(commentService.reportComment(commentId, userId)));
   }
