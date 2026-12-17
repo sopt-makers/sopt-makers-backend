@@ -1,5 +1,7 @@
 package org.sopt.makers.clients.s3;
 
+import static org.sopt.makers.clients.s3.CrewCsv.*;
+
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
@@ -48,25 +50,5 @@ public class DiningCsvAdapter implements DiningCsvPort {
           text(user.getPhone(), true));
     }
     return csv.toString().getBytes(StandardCharsets.UTF_8);
-  }
-
-  private static void row(StringBuilder csv, String... cells) {
-    csv.append(
-            Arrays.stream(cells)
-                .map(cell -> "\"" + cell.replace("\"", "\"\"") + "\"")
-                .collect(java.util.stream.Collectors.joining(",")))
-        .append("\n");
-  }
-
-  private static String text(String value, boolean forceText) {
-    if (value == null || value.isEmpty()) return "";
-    char first = value.charAt(0);
-    boolean unsafe =
-        "=+-@＝＋－＠".indexOf(first) >= 0
-            || first <= '\u0020'
-            || Character.isWhitespace(first)
-            || Character.isSpaceChar(first)
-            || first == '\uFEFF';
-    return forceText || unsafe ? "\t" + value : value;
   }
 }
