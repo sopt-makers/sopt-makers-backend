@@ -34,7 +34,9 @@ import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.playground.post.Post;
 import org.sopt.makers.domain.playground.post.report.PostReport;
 import org.sopt.makers.domain.playground.post.service.PostService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,6 +45,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -54,17 +57,18 @@ public class PostController implements PostApi {
 
   @Override
   @PostMapping
-  public ResponseEntity<BaseResponse<?>> createPost(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<CreatePostResponse>> createPost(
       @Valid @RequestBody CreatePostRequest request, @CurrentUserId Long userId) {
     Post post = postService.createMeetingPost(request.toCommand(), userId);
-    return ResponseFactory.success(CREATE_POST, new CreatePostResponse(post.id()));
+    return ResponseFactory.typedSuccess(CREATE_POST, new CreatePostResponse(post.id()));
   }
 
   @Override
   @GetMapping
-  public ResponseEntity<BaseResponse<?>> getPosts(
+  public ResponseEntity<BaseResponse<PostPageResponse>> getPosts(
       @Valid @ModelAttribute GetPostsRequest request, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_POSTS,
         PostPageResponse.from(
             postService.findMeetingPosts(
@@ -73,26 +77,27 @@ public class PostController implements PostApi {
 
   @Override
   @GetMapping("/{postId}")
-  public ResponseEntity<BaseResponse<?>> getPost(
+  public ResponseEntity<BaseResponse<PostDetailResponse>> getPost(
       @PathVariable Long postId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_POST, PostDetailResponse.from(postService.getMeetingPost(postId, userId)));
   }
 
   @Override
   @GetMapping("/count")
-  public ResponseEntity<BaseResponse<?>> getPostCount(@RequestParam Long meetingId) {
-    return ResponseFactory.success(
+  public ResponseEntity<BaseResponse<PostCountResponse>> getPostCount(
+      @RequestParam Long meetingId) {
+    return ResponseFactory.typedSuccess(
         GET_POST_COUNT, new PostCountResponse(postService.countMeetingPosts(meetingId)));
   }
 
   @Override
   @PutMapping("/{postId}")
-  public ResponseEntity<BaseResponse<?>> updatePost(
+  public ResponseEntity<BaseResponse<UpdatePostResponse>> updatePost(
       @PathVariable Long postId,
       @Valid @RequestBody UpdatePostRequest request,
       @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         UPDATE_POST,
         UpdatePostResponse.from(
             postService.updatePost(postId, request.toCommand(), userId).post()));
@@ -100,48 +105,58 @@ public class PostController implements PostApi {
 
   @Override
   @PostMapping("/{postId}/report")
-  public ResponseEntity<BaseResponse<?>> reportPost(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<ReportPostResponse>> reportPost(
       @PathVariable Long postId, @CurrentUserId Long userId) {
     PostReport report = postService.reportPost(postId, userId);
-    return ResponseFactory.success(REPORT_POST, new ReportPostResponse(report.id()));
+    return ResponseFactory.typedSuccess(REPORT_POST, new ReportPostResponse(report.id()));
   }
 
   @Override
   @PostMapping("/{postId}/like")
-  public ResponseEntity<BaseResponse<?>> togglePostLike(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<TogglePostLikeResponse>> togglePostLike(
       @PathVariable Long postId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         TOGGLE_POST_LIKE, new TogglePostLikeResponse(postService.togglePostLike(postId, userId)));
   }
 
   @Override
   @PostMapping("/{postId}/views")
-  public ResponseEntity<BaseResponse<?>> increaseViewCount(
+  public ResponseEntity<BaseResponse<PostViewCountResponse>> increaseViewCount(
       @PathVariable Long postId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         INCREASE_POST_VIEW_COUNT,
         new PostViewCountResponse(postService.increaseViewCount(postId, userId)));
   }
 
   @Override
   @GetMapping("/mumu/home")
-  public ResponseEntity<BaseResponse<?>> getMumuHome(@CurrentUserId Long userId) {
-    return ResponseFactory.success(
+  public ResponseEntity<BaseResponse<MumuHomeResponse>> getMumuHome(@CurrentUserId Long userId) {
+    return ResponseFactory.typedSuccess(
         GET_MUMU_HOME, MumuHomeResponse.from(postService.getMumuHome(userId)));
   }
 
   @Override
   @GetMapping("/mumuText")
-  public ResponseEntity<BaseResponse<?>> getMumuText() {
-    return ResponseFactory.success(
+  public ResponseEntity<BaseResponse<MumuTextResponse>> getMumuText() {
+    return ResponseFactory.typedSuccess(
         GET_MUMU_TEXT, new MumuTextResponse(postService.getCurrentMumuText()));
   }
 
   @Override
   @PostMapping("/mention")
-  public ResponseEntity<BaseResponse<?>> mentionUsers(
+  public ResponseEntity<BaseResponse<Void>> mentionUsers(
       @Valid @RequestBody MentionPostRequest request, @CurrentUserId Long userId) {
     postService.mentionUsers(request.postId(), request.orgIds(), request.content(), userId);
-    return ResponseFactory.success(MENTION_POST_USERS);
+    return ResponseFactory.typedSuccess(MENTION_POST_USERS);
+  }
+
+  @Override
+  @DeleteMapping("/{postId}")
+  public ResponseEntity<BaseResponse<Void>> deletePost(
+      @PathVariable Long postId, @CurrentUserId Long userId) {
+    postService.deleteMeetingPost(postId, userId);
+    return ResponseFactory.typedSuccess(PostSuccessCode.DELETE_POST);
   }
 }
