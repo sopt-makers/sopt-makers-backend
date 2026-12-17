@@ -1343,7 +1343,7 @@ CREATE TABLE meeting_post_comment
     created_at        TIMESTAMP NOT NULL,
     updated_at        TIMESTAMP NOT NULL,
     PRIMARY KEY (id),
-    CONSTRAINT fk_meeting_post_comment_post FOREIGN KEY (post_id) REFERENCES meeting_post (id),
+    CONSTRAINT fk_meeting_post_comment_post FOREIGN KEY (post_id) REFERENCES meeting_post (id) ON DELETE CASCADE,
     CONSTRAINT fk_meeting_post_comment_writer FOREIGN KEY (writer_id) REFERENCES users (id)
 );
 
@@ -1355,7 +1355,7 @@ CREATE TABLE meeting_post_like
     created_at            TIMESTAMP NOT NULL,
     updated_at            TIMESTAMP NOT NULL,
     PRIMARY KEY (meeting_post_like_id),
-    CONSTRAINT fk_meeting_post_like_post FOREIGN KEY (post_id) REFERENCES meeting_post (id),
+    CONSTRAINT fk_meeting_post_like_post FOREIGN KEY (post_id) REFERENCES meeting_post (id) ON DELETE CASCADE,
     CONSTRAINT fk_meeting_post_like_user FOREIGN KEY (user_id) REFERENCES users (id),
     CONSTRAINT uk_meeting_post_like_post_user UNIQUE (post_id, user_id)
 );
@@ -1368,7 +1368,7 @@ CREATE TABLE meeting_post_comment_like
     created_at                   TIMESTAMP NOT NULL,
     updated_at                   TIMESTAMP NOT NULL,
     PRIMARY KEY (meeting_post_comment_like_id),
-    CONSTRAINT fk_meeting_post_comment_like_comment FOREIGN KEY (comment_id) REFERENCES meeting_post_comment (id),
+    CONSTRAINT fk_meeting_post_comment_like_comment FOREIGN KEY (comment_id) REFERENCES meeting_post_comment (id) ON DELETE CASCADE,
     CONSTRAINT fk_meeting_post_comment_like_user FOREIGN KEY (user_id) REFERENCES users (id),
     CONSTRAINT uk_meeting_post_comment_like_comment_user UNIQUE (comment_id, user_id)
 );
@@ -1381,7 +1381,7 @@ CREATE TABLE meeting_post_report
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
     PRIMARY KEY (id),
-    CONSTRAINT fk_meeting_post_report_post FOREIGN KEY (post_id) REFERENCES meeting_post (id),
+    CONSTRAINT fk_meeting_post_report_post FOREIGN KEY (post_id) REFERENCES meeting_post (id) ON DELETE CASCADE,
     CONSTRAINT fk_meeting_post_report_reporter FOREIGN KEY (reporter_id) REFERENCES users (id),
     CONSTRAINT uk_meeting_post_report_post_reporter UNIQUE (post_id, reporter_id)
 );
@@ -1394,7 +1394,7 @@ CREATE TABLE meeting_post_comment_report
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
     PRIMARY KEY (id),
-    CONSTRAINT fk_meeting_post_comment_report_comment FOREIGN KEY (comment_id) REFERENCES meeting_post_comment (id),
+    CONSTRAINT fk_meeting_post_comment_report_comment FOREIGN KEY (comment_id) REFERENCES meeting_post_comment (id) ON DELETE CASCADE,
     CONSTRAINT fk_meeting_post_comment_report_reporter FOREIGN KEY (reporter_id) REFERENCES users (id),
     CONSTRAINT uk_meeting_post_comment_report_comment_reporter UNIQUE (comment_id, reporter_id)
 );
