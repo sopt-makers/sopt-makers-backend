@@ -1,9 +1,15 @@
 package org.sopt.makers.domain.app.notification.support;
 
+import static org.sopt.makers.domain.app.notification.NotificationCategory.OFFICIAL_NOTICE;
+
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import org.sopt.makers.domain.app.notification.NoticeRecipientStatus;
 import org.sopt.makers.domain.app.notification.Notification;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
 import org.sopt.makers.domain.app.notification.port.NotificationRepositoryPort;
@@ -39,6 +45,17 @@ public final class InMemoryNotificationRepositoryPort implements NotificationRep
       Long userId, NotificationCategory category, Pageable pageable) {
     return store.stream()
         .filter(n -> n.userId().equals(userId) && n.category() == category)
+        .toList();
+  }
+
+  @Override
+  public List<NoticeRecipientStatus> findOfficialNoticeRecipientStatuses(Long noticeId) {
+    Map<Long, Long> readCounts = new LinkedHashMap<>();
+    store.stream()
+        .filter(n -> n.category() == OFFICIAL_NOTICE && Objects.equals(n.noticeId(), noticeId))
+        .forEach(n -> readCounts.merge(n.userId(), n.isRead() ? 1L : 0L, Long::sum));
+    return readCounts.entrySet().stream()
+        .map(entry -> new NoticeRecipientStatus(entry.getKey(), entry.getValue()))
         .toList();
   }
 

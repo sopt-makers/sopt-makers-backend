@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.sopt.makers.domain.app.notification.NoticeRecipientStatus;
 import org.sopt.makers.domain.app.notification.Notification;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
 import org.sopt.makers.domain.app.notification.port.NotificationRepositoryPort;
@@ -41,6 +42,15 @@ public class AppNotificationRepositoryAdapter implements NotificationRepositoryP
         .findAllByUserIdAndCategory(userId, category, pageable)
         .stream()
         .map(AppNotificationEntity::toDomain)
+        .toList();
+  }
+
+  @Override
+  public List<NoticeRecipientStatus> findOfficialNoticeRecipientStatuses(Long noticeId) {
+    return appNotificationJpaRepository
+        .findNoticeRecipientReadCounts(noticeId, NotificationCategory.OFFICIAL_NOTICE)
+        .stream()
+        .map(count -> new NoticeRecipientStatus(count.getUserId(), count.getReadCount()))
         .toList();
   }
 

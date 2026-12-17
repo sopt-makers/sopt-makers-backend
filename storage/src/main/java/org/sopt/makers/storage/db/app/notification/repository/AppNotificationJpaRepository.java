@@ -36,7 +36,23 @@ public interface AppNotificationJpaRepository extends JpaRepository<AppNotificat
       @Param("userId") Long userId,
       @Param("categories") Collection<NotificationCategory> categories);
 
+  @Query(
+      "SELECT n.userId AS userId,"
+          + " SUM(CASE WHEN n.isRead = true THEN 1L ELSE 0L END) AS readCount"
+          + " FROM AppNotificationEntity n"
+          + " WHERE n.noticeId = :noticeId AND n.category = :category"
+          + " GROUP BY n.userId")
+  List<NoticeRecipientReadCount> findNoticeRecipientReadCounts(
+      @Param("noticeId") Long noticeId, @Param("category") NotificationCategory category);
+
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("DELETE FROM AppNotificationEntity n WHERE n.userId = :userId")
   void deleteAllByUserId(@Param("userId") Long userId);
+
+  interface NoticeRecipientReadCount {
+
+    Long getUserId();
+
+    long getReadCount();
+  }
 }

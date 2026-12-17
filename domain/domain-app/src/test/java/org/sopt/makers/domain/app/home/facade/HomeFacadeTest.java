@@ -33,6 +33,7 @@ import org.sopt.makers.domain.app.home.service.AppServiceBadgeManager;
 import org.sopt.makers.domain.app.home.service.AppServiceBadgeService;
 import org.sopt.makers.domain.app.home.service.AppServiceService;
 import org.sopt.makers.domain.app.home.service.DefaultBadgeManager;
+import org.sopt.makers.domain.app.notification.NoticeRecipientStatus;
 import org.sopt.makers.domain.app.notification.Notification;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
 import org.sopt.makers.domain.app.notification.port.NotificationRepositoryPort;
@@ -381,6 +382,11 @@ class HomeFacadeTest {
 
     @Override
     public void markAllAsRead(Long userId, Collection<NotificationCategory> categories) {}
+
+    @Override
+    public List<NoticeRecipientStatus> findOfficialNoticeRecipientStatuses(Long noticeId) {
+      return List.of();
+    }
 
     @Override
     public void deleteAllByUserId(Long userId) {}
