@@ -57,10 +57,19 @@ public class AppNotificationController implements AppNotificationApi {
   }
 
   @Override
-  @PatchMapping({"/read/{notificationId}", "/read"})
+  @PatchMapping("/read/{notificationId}")
   public ResponseEntity<BaseResponse<Void>> updateNotificationRead(
-      @CurrentUserId Long userId, @PathVariable(required = false) String notificationId) {
+      @CurrentUserId Long userId, @PathVariable String notificationId) {
     appNotificationService.markAsRead(userId, notificationId);
+    return ResponseFactory.typedSuccess(UPDATE_NOTIFICATION_READ);
+  }
+
+  @Override
+  @PatchMapping("/read")
+  public ResponseEntity<BaseResponse<Void>> updateAllNotificationsRead(
+      @CurrentUserId Long userId,
+      @RequestParam(name = "category", required = false) List<NotificationCategory> categories) {
+    appNotificationService.markAllAsRead(userId, categories);
     return ResponseFactory.typedSuccess(UPDATE_NOTIFICATION_READ);
   }
 }

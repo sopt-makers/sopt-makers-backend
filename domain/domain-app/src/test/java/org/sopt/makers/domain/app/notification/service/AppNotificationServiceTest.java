@@ -123,12 +123,12 @@ class AppNotificationServiceTest {
   }
 
   @Test
-  @DisplayName("notificationId가 없으면 유저의 알림을 모두 읽음 처리한다")
+  @DisplayName("일괄 읽음 처리하면 유저의 알림을 모두 읽음 처리한다")
   void marksAllAsRead() {
     notificationRepositoryPort.add(notification(1L, "n1", NOTICE));
     notificationRepositoryPort.add(notification(1L, "n2", NOTICE));
 
-    appNotificationService.markAsRead(1L, null);
+    appNotificationService.markAllAsRead(1L, null);
 
     assertThat(appNotificationService.isAllRead(1L)).isTrue();
   }

@@ -1,5 +1,6 @@
 package org.sopt.makers.storage.db.app.notification.adapter;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -58,8 +59,8 @@ public class AppNotificationRepositoryAdapter implements NotificationRepositoryP
 
   @Override
   @Transactional
-  public void markAllAsRead(Long userId) {
-    appNotificationJpaRepository.markAllAsRead(userId);
+  public void markAllAsRead(Long userId, Collection<NotificationCategory> categories) {
+    appNotificationJpaRepository.markAllAsRead(userId, categories);
   }
 
   @Override

@@ -1,5 +1,6 @@
 package org.sopt.makers.storage.db.app.notification.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
@@ -30,8 +31,10 @@ public interface AppNotificationJpaRepository extends JpaRepository<AppNotificat
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
       "UPDATE AppNotificationEntity n SET n.isRead = true, n.updatedAt = CURRENT_TIMESTAMP"
-          + " WHERE n.userId = :userId AND n.isRead = false")
-  int markAllAsRead(@Param("userId") Long userId);
+          + " WHERE n.userId = :userId AND n.isRead = false AND n.category IN :categories")
+  int markAllAsRead(
+      @Param("userId") Long userId,
+      @Param("categories") Collection<NotificationCategory> categories);
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("DELETE FROM AppNotificationEntity n WHERE n.userId = :userId")

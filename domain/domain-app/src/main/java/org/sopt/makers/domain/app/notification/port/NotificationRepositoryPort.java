@@ -1,5 +1,6 @@
 package org.sopt.makers.domain.app.notification.port;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.sopt.makers.domain.app.notification.Notification;
@@ -19,7 +20,7 @@ public interface NotificationRepositoryPort {
 
   int markAsRead(Long userId, String notificationId);
 
-  void markAllAsRead(Long userId);
+  void markAllAsRead(Long userId, Collection<NotificationCategory> categories);
 
   boolean existsUnreadByUserId(Long userId);
 

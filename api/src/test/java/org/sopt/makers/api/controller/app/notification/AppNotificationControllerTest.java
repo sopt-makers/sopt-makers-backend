@@ -162,7 +162,7 @@ class AppNotificationControllerTest {
         .perform(patch("/api/v2/notification/read"))
         .andExpect(status().isOk())
         .andExpect(content().json(READ_RESPONSE, JsonCompareMode.STRICT));
-    verify(appNotificationService).markAsRead(USER_ID, null);
+    verify(appNotificationService).markAllAsRead(USER_ID, null);
   }
 
   @Test

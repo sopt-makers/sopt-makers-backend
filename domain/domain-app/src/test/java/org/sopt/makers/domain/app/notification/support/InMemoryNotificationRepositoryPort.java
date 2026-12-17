@@ -1,6 +1,7 @@
 package org.sopt.makers.domain.app.notification.support;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.sopt.makers.domain.app.notification.Notification;
@@ -54,8 +55,11 @@ public final class InMemoryNotificationRepositoryPort implements NotificationRep
   }
 
   @Override
-  public void markAllAsRead(Long userId) {
-    store.stream().filter(n -> n.userId().equals(userId)).toList().forEach(this::replaceWithRead);
+  public void markAllAsRead(Long userId, Collection<NotificationCategory> categories) {
+    store.stream()
+        .filter(n -> n.userId().equals(userId) && categories.contains(n.category()))
+        .toList()
+        .forEach(this::replaceWithRead);
   }
 
   @Override
