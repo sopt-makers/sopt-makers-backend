@@ -7,4 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface SubwayStationJpaRepository extends JpaRepository<SubwayStationEntity, Long> {
 
   List<SubwayStationEntity> findAllByNameIn(List<String> names);
+
+  List<SubwayStationEntity> findAllByLatitudeBetweenAndLongitudeBetween(
+      java.math.BigDecimal s,
+      java.math.BigDecimal n,
+      java.math.BigDecimal w,
+      java.math.BigDecimal e);
 }
