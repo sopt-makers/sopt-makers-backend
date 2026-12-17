@@ -9,6 +9,7 @@ import static org.sopt.makers.domain.app.notification.NotificationCategory.OFFIC
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.sopt.makers.domain.app.notification.NoticeRecipientStatus;
 import org.sopt.makers.domain.app.notification.Notification;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
 import org.sopt.makers.domain.app.notification.NotificationType;
@@ -25,6 +26,7 @@ import org.springframework.test.context.ContextConfiguration;
 class AppNotificationRepositoryAdapterTest {
 
   private static final Long NOTICE_ID = 4242L;
+  private static final Long OTHER_NOTICE_ID = 4243L;
 
   @Autowired private AppNotificationRepositoryAdapter adapter;
 
@@ -57,6 +59,48 @@ class AppNotificationRepositoryAdapterTest {
         .extracting(Notification::notificationId, Notification::isRead)
         .containsExactlyInAnyOrder(tuple("n1", false), tuple("n2", true), tuple("n3", false));
     assertThat(adapter.existsUnreadByUserId(2L)).isTrue();
+  }
+
+  @Test
+  @DisplayName("공지의 수신자마다 읽은 알림 수를 한 줄로 묶어 준다")
+  void groupsRecipientStatusesByUser() {
+    adapter.saveAll(
+        List.of(
+            notification(1L, "n1", OFFICIAL_NOTICE, NOTICE_ID, false),
+            notification(2L, "n1", OFFICIAL_NOTICE, NOTICE_ID, false),
+            notification(2L, "n2", OFFICIAL_NOTICE, NOTICE_ID, true),
+            notification(3L, "n1", OFFICIAL_NOTICE, NOTICE_ID, true)));
+
+    assertThat(adapter.findOfficialNoticeRecipientStatuses(NOTICE_ID))
+        .containsExactlyInAnyOrder(
+            new NoticeRecipientStatus(1L, 0),
+            new NoticeRecipientStatus(2L, 1),
+            new NoticeRecipientStatus(3L, 1));
+  }
+
+  @Test
+  @DisplayName("다른 공지와 공식 공지가 아닌 알림은 수신 기록으로 세지 않는다")
+  void ignoresOtherNoticeAndOtherCategory() {
+    adapter.saveAll(
+        List.of(
+            notification(1L, "n1", OFFICIAL_NOTICE, NOTICE_ID, false),
+            notification(2L, "n2", OFFICIAL_NOTICE, OTHER_NOTICE_ID, true),
+            notification(3L, "n3", NOTICE, NOTICE_ID, true),
+            notification(4L, "n4", NEWS, null, true)));
+
+    assertThat(adapter.findOfficialNoticeRecipientStatuses(NOTICE_ID))
+        .containsExactly(new NoticeRecipientStatus(1L, 0));
+  }
+
+  @Test
+  @DisplayName("그 공지의 알림 기록이 없으면 아무것도 돌려주지 않는다")
+  void returnsNothingWhenNoticeHasNoRecipient() {
+    adapter.saveAll(
+        List.of(
+            notification(1L, "n2", OFFICIAL_NOTICE, OTHER_NOTICE_ID, false),
+            notification(1L, "n3", NOTICE, NOTICE_ID, false)));
+
+    assertThat(adapter.findOfficialNoticeRecipientStatuses(NOTICE_ID)).isEmpty();
   }
 
   private Notification notification(
