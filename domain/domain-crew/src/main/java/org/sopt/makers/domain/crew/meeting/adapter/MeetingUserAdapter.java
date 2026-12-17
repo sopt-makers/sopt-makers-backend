@@ -42,4 +42,9 @@ public class MeetingUserAdapter implements MeetingUserPort {
         profile == null ? null : profile.phone(),
         activities == null ? List.of() : activities.activities());
   }
+
+  @Override
+  public List<MeetingUser> findAll() {
+    return findAllById(crewMeetingUserPort.findAllUserIds());
+  }
 }

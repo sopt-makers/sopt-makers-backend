@@ -93,4 +93,11 @@ public class MeetingApplyRepositoryAdapter implements MeetingApplyRepositoryPort
   public void deleteAllByMeetingId(Long meetingId) {
     meetingApplyJpaRepository.deleteAllByMeetingId(meetingId);
   }
+
+  @Override
+  public List<MeetingApply> findAllByUserIdOrderByIdDesc(Long userId) {
+    return meetingApplyJpaRepository.findAllByUserIdOrderByIdDesc(userId).stream()
+        .map(MeetingApplyEntity::toDomain)
+        .toList();
+  }
 }

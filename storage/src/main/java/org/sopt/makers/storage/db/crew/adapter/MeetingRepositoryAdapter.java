@@ -176,4 +176,15 @@ public class MeetingRepositoryAdapter implements MeetingRepositoryPort {
               criteriaBuilder.lessThanOrEqualTo(root.get("endDate"), now);
     };
   }
+
+  @Override
+  public List<Meeting> findRecruiting(LocalDateTime now) {
+    return meetingJpaRepository
+        .findAll(
+            toSpecification(new MeetingSearchCondition(null, null, MeetingStatus.APPLY_ABLE, now)),
+            Sort.by("id").descending())
+        .stream()
+        .map(MeetingEntity::toDomain)
+        .toList();
+  }
 }

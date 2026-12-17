@@ -9,4 +9,6 @@ public interface CrewMeetingUserPort {
   Optional<User> findWithActivitiesById(Long userId);
 
   List<User> findAllWithActivitiesByIds(List<Long> userIds);
+
+  List<Long> findAllUserIds();
 }

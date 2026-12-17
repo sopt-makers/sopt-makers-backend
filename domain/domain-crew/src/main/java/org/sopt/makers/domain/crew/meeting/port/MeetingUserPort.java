@@ -9,4 +9,6 @@ public interface MeetingUserPort {
   Optional<MeetingUser> findById(Long userId);
 
   List<MeetingUser> findAllById(List<Long> userIds);
+
+  List<MeetingUser> findAll();
 }

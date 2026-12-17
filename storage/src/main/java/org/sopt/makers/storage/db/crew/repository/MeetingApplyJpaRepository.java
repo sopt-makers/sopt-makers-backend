@@ -27,4 +27,6 @@ public interface MeetingApplyJpaRepository extends JpaRepository<MeetingApplyEnt
   void deleteByMeetingIdAndUserId(Long meetingId, Long userId);
 
   void deleteAllByMeetingId(Long meetingId);
+
+  List<MeetingApplyEntity> findAllByUserIdOrderByIdDesc(Long userId);
 }
