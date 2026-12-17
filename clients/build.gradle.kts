@@ -1,4 +1,5 @@
 dependencies {
+    implementation("org.locationtech.proj4j:proj4j:1.3.0")
     implementation(project(":core"))
     implementation(project(":domain:domain-auth"))
     implementation(project(":domain:domain-admin"))
