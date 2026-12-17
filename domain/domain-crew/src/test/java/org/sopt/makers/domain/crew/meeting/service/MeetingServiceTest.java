@@ -509,4 +509,25 @@ class MeetingServiceTest {
   private PageResult<Meeting> page(Meeting meeting) {
     return new PageResult<>(List.of(meeting), 1, 1, 1, 10, false, false);
   }
+
+  @Test
+  void 공동모임장도_신청자_연락처_CSV를_받을_수_없다() {
+    when(meetingRepository.findById(1L)).thenReturn(Optional.of(meeting(1L)));
+    when(memberRepository.findAllByMeetingId(1L))
+        .thenReturn(List.of(Member.leader(1L, 10L), new Member(1L, 30L, MemberRole.CO_LEADER)));
+    assertThatThrownBy(() -> service.csvApplicants(1L, 30L, "asc"))
+        .isInstanceOf(MeetingException.class);
+    verify(applyRepository, never()).findAllByMeetingId(1L);
+  }
+
+  @Test
+  void 개설자는_신청자_CSV를_조회할_수_있다() {
+    when(meetingRepository.findById(1L)).thenReturn(Optional.of(meeting(1L)));
+    when(memberRepository.findAllByMeetingId(1L)).thenReturn(List.of(Member.leader(1L, 10L)));
+    when(applyRepository.findAllByMeetingId(1L))
+        .thenReturn(List.of(apply(MeetingApplyStatus.WAITING)));
+    when(userPort.findAllById(List.of(20L)))
+        .thenReturn(List.of(new MeetingUser(20L, "지원자", null, List.of())));
+    assertThat(service.csvApplicants(1L, 10L, "desc")).hasSize(1);
+  }
 }

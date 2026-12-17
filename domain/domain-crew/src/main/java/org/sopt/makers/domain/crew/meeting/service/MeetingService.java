@@ -332,6 +332,16 @@ public class MeetingService {
                 getRequesterMember(meeting.id(), requesterMemberMap)));
   }
 
+  public List<ApplyDetail> csvApplicants(Long meetingId, Long userId, String order) {
+    getMeeting(meetingId);
+    getMembers(meetingId).validateLeader(meetingId, userId);
+    var rows = getApplyDetails(meetingApplyRepositoryPort.findAllByMeetingId(meetingId));
+    if ("asc".equalsIgnoreCase(order)) return rows;
+    if ("desc".equalsIgnoreCase(order)) return rows.reversed();
+    throw new MeetingException(
+        org.sopt.makers.domain.crew.meeting.exception.MeetingFailure.INVALID_MEETING_VALUE);
+  }
+
   public List<ApplyDetail> getApplicants(Long meetingId, Long userId) {
     getMeeting(meetingId);
     Members members = getMembers(meetingId);
