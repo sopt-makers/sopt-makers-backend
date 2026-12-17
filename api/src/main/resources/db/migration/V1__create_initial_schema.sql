@@ -1054,6 +1054,8 @@ CREATE TABLE flash
 
 CREATE TABLE subway_station
 (
+    latitude NUMERIC(10,7),
+    longitude NUMERIC(10,7),
     id         BIGINT       NOT NULL GENERATED ALWAYS AS IDENTITY,
     name       VARCHAR(255) NOT NULL,
     lines      TEXT         NOT NULL,
@@ -1068,10 +1070,22 @@ CREATE TABLE sopt_map
     id                 BIGINT       NOT NULL GENERATED ALWAYS AS IDENTITY,
     nearby_station_ids TEXT         NOT NULL,
     place_name         VARCHAR(255) NOT NULL,
-    description        VARCHAR(500) NOT NULL,
+    description        VARCHAR(500),
     map_tags           TEXT         NOT NULL,
     naver_link         VARCHAR(255),
-    kakao_link         VARCHAR(255),
+    kakao_link         VARCHAR(500),
+    good_point VARCHAR(80),
+    bad_point VARCHAR(80),
+    capacity INTEGER,
+    total_price BIGINT,
+    nights INTEGER,
+    reservation_link VARCHAR(1000),
+    road_address VARCHAR(255),
+    detail_address VARCHAR(100),
+    kakao_place_name VARCHAR(100),
+    latitude NUMERIC(10,7),
+    longitude NUMERIC(10,7),
+
     creator_id         BIGINT       NOT NULL,
     created_at         TIMESTAMP    NOT NULL,
     updated_at         TIMESTAMP    NOT NULL,
