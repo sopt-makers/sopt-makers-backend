@@ -23,16 +23,17 @@ public class CrewPropertyController implements CrewPropertyApi {
 
   @Override
   @GetMapping
-  public ResponseEntity<BaseResponse<?>> getProperty(@RequestParam(required = false) String key) {
+  public ResponseEntity<BaseResponse<Object>> getProperty(
+      @RequestParam(required = false) String key) {
     Object result =
         key == null ? crewPropertyService.getAllValues() : crewPropertyService.getValues(key);
-    return ResponseFactory.success(GET_CREW_PROPERTY, result);
+    return ResponseFactory.typedSuccess(GET_CREW_PROPERTY, result);
   }
 
   @Override
   @GetMapping("/home")
-  public ResponseEntity<BaseResponse<?>> getHomeProperty() {
-    return ResponseFactory.success(
+  public ResponseEntity<BaseResponse<HomePropertyResponse>> getHomeProperty() {
+    return ResponseFactory.typedSuccess(
         GET_HOME_PROPERTY, HomePropertyResponse.from(crewPropertyService.getHomeContents()));
   }
 }
