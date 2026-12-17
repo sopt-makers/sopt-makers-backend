@@ -10,7 +10,8 @@ public record RegisterNotificationCommand(
     NotificationType type,
     NotificationCategory category,
     String deepLink,
-    String webLink) {
+    String webLink,
+    Long noticeId) {
 
   public RegisterNotificationCommand {
     userIds = userIds == null ? List.of() : List.copyOf(userIds);
@@ -18,5 +19,9 @@ public record RegisterNotificationCommand(
 
   public boolean isSendAll() {
     return type == NotificationType.SEND_ALL;
+  }
+
+  public boolean isOfficialNoticeWithoutNoticeId() {
+    return category == NotificationCategory.OFFICIAL_NOTICE && noticeId == null;
   }
 }

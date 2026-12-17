@@ -12,6 +12,7 @@ public record Notification(
     NotificationCategory category,
     String deepLink,
     String webLink,
+    Long noticeId,
     boolean isRead,
     LocalDateTime createdAt,
     LocalDateTime updatedAt) {
@@ -27,6 +28,7 @@ public record Notification(
         command.category(),
         command.deepLink(),
         command.webLink(),
+        command.noticeId(),
         false,
         null,
         null);

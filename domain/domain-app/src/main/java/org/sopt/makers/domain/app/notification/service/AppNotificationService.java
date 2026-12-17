@@ -2,6 +2,7 @@ package org.sopt.makers.domain.app.notification.service;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.sopt.makers.domain.app.notification.Notification;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
 import org.sopt.makers.domain.app.notification.RegisterNotificationCommand;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -39,6 +41,9 @@ public class AppNotificationService {
 
   @Transactional
   public void register(RegisterNotificationCommand command) {
+    if (command.isOfficialNoticeWithoutNoticeId()) {
+      log.warn("공식 공지 알림에 noticeId가 없습니다. notificationId={}", command.notificationId());
+    }
     List<Long> targetUserIds =
         command.isSendAll() ? appNotificationUserPort.findAllUserIds() : command.userIds();
     if (targetUserIds.isEmpty()) {

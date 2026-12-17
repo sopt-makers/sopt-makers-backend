@@ -129,13 +129,25 @@ class AppNotificationServiceTest {
   private RegisterNotificationCommand command(
       NotificationType type, List<Long> userIds, String title) {
     return new RegisterNotificationCommand(
-        userIds, "alarm-1", title, "내용", type, NOTICE, null, null);
+        userIds, "alarm-1", title, "내용", type, NOTICE, null, null, null);
   }
 
   private Notification notification(
       Long userId, String notificationId, NotificationCategory category) {
     return new Notification(
-        null, userId, notificationId, "제목", "내용", SEND, category, null, null, false, null, null);
+        null,
+        userId,
+        notificationId,
+        "제목",
+        "내용",
+        SEND,
+        category,
+        null,
+        null,
+        null,
+        false,
+        null,
+        null);
   }
 
   private static final class InMemoryNotificationRepositoryPort
@@ -184,6 +196,7 @@ class AppNotificationServiceTest {
                       n.category(),
                       n.deepLink(),
                       n.webLink(),
+                      n.noticeId(),
                       n.isRead(),
                       null,
                       null)));
@@ -224,6 +237,7 @@ class AppNotificationServiceTest {
               notification.category(),
               notification.deepLink(),
               notification.webLink(),
+              notification.noticeId(),
               true,
               null,
               null));

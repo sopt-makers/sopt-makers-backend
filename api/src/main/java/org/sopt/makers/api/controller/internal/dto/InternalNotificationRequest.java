@@ -20,7 +20,8 @@ public class InternalNotificationRequest {
       @NotNull NotificationCategory category,
       String deepLink,
       String webLink,
-      @NotBlank @JsonProperty("id") String notificationId) {
+      @NotBlank @JsonProperty("id") String notificationId,
+      Long noticeId) {
 
     public RegisterNotificationCommand toCommand() {
       return new RegisterNotificationCommand(
@@ -31,7 +32,8 @@ public class InternalNotificationRequest {
           type,
           category,
           deepLink,
-          webLink);
+          webLink,
+          noticeId);
     }
   }
 }
