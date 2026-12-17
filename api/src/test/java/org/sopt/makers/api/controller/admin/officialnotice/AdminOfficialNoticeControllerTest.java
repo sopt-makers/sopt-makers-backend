@@ -3,6 +3,7 @@ package org.sopt.makers.api.controller.admin.officialnotice;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -31,6 +32,7 @@ import org.sopt.makers.domain.admin.alarm.AlarmTarget;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetPart;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.sopt.makers.domain.admin.alarm.AlarmType;
+import org.sopt.makers.domain.admin.alarm.NoticeReminderSummary;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
@@ -163,7 +165,8 @@ class AdminOfficialNoticeControllerTest {
     when(service.getNotice(7L))
         .thenReturn(
             new NoticeDetailView(
-                new NoticeView(notice, alarm, AlarmStatus.SCHEDULED, null, false),
+                new NoticeView(
+                    notice, alarm, AlarmStatus.SCHEDULED, null, false, NoticeReminderSummary.NONE),
                 new NoticeAuthor(21L, "메이커스"),
                 null));
 
@@ -181,6 +184,9 @@ class AdminOfficialNoticeControllerTest {
         .andExpect(jsonPath("$.data.intendedAt").value("2030-01-01T11:00:00"))
         .andExpect(jsonPath("$.data.targetCount").value(nullValue()))
         .andExpect(jsonPath("$.data.editedAfterSend").value(false))
+        .andExpect(jsonPath("$.data.readCount").value(nullValue()))
+        .andExpect(jsonPath("$.data.reminderCount").value(0))
+        .andExpect(jsonPath("$.data.lastRemindedAt").value(nullValue()))
         .andExpect(jsonPath("$.data.createdBy.id").value(21))
         .andExpect(jsonPath("$.data.createdBy.name").value("메이커스"))
         .andExpect(jsonPath("$.data.updatedBy").value(nullValue()));
@@ -188,12 +194,40 @@ class AdminOfficialNoticeControllerTest {
     when(service.getNotices(null, null, 0, 20))
         .thenReturn(
             new NoticeListResult(
-                List.of(new NoticeView(notice, alarm, AlarmStatus.SCHEDULED, 3, true)), 1));
+                List.of(
+                    new NoticeView(
+                        notice,
+                        alarm,
+                        AlarmStatus.COMPLETED,
+                        3,
+                        true,
+                        new NoticeReminderSummary(2, TIME.plusHours(3)))),
+                1));
     mvc.perform(get(BASE))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.notices[0].content").value("본문"))
         .andExpect(jsonPath("$.data.notices[0].targetCount").value(3))
-        .andExpect(jsonPath("$.data.notices[0].editedAfterSend").value(true));
+        .andExpect(jsonPath("$.data.notices[0].editedAfterSend").value(true))
+        .andExpect(jsonPath("$.data.notices[0].readCount").value(nullValue()))
+        .andExpect(jsonPath("$.data.notices[0].reminderCount").value(2))
+        .andExpect(jsonPath("$.data.notices[0].lastRemindedAt").value("2030-01-01T13:00:00"));
+  }
+
+  @Test
+  @DisplayName("리마인드는 201과 레거시 성공 문구를 돌려주고 data는 없다")
+  void sendsReminder() throws Exception {
+    mvc.perform(post(BASE + "/7/reminders"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.message").value("공지 리마인드 발송 성공"))
+        .andExpect(jsonPath("$.data").doesNotExist());
+    verify(service).sendReminder(7L);
+
+    doThrow(new OfficialNoticeException(OfficialNoticeFailure.NOTICE_NOT_SENT))
+        .when(service)
+        .sendReminder(8L);
+    mvc.perform(post(BASE + "/8/reminders"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("발송되지 않은 공지는 리마인드할 수 없습니다."));
   }
 
   @Test

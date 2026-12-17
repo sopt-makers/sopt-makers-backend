@@ -23,6 +23,7 @@ public enum OfficialNoticeFailure implements FailureCode {
   INVALID_NOTICE_TARGET_COUNT_TYPE(400, "CSV 대상 인원은 첨부한 목록의 인원입니다. 인원 조회는 활동 회원과 전체 발송만 받습니다."),
   INVALID_NOTICE_TARGET(400, "발송 대상이 올바르지 않습니다. CSV는 대상이 필요하고, 전체 발송에는 파트를 지정할 수 없습니다."),
   NOTICE_ALREADY_SENT(400, "예약 시각이 지난 공지는 발송 일시를 바꿀 수 없습니다."),
+  NOTICE_NOT_SENT(400, "발송되지 않은 공지는 리마인드할 수 없습니다."),
   NOTICE_SENDING_SOON(400, "발송 1분 전부터는 수정하거나 삭제할 수 없습니다. 발송 뒤에 수정해 주세요."),
   NOT_FOUND_NOTICE(404, "공지가 존재하지 않습니다.");
 

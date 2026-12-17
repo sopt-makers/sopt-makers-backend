@@ -93,9 +93,13 @@ public class AlarmEntity extends BaseEntity {
   @Column(name = "send_at")
   private LocalDateTime sendAt;
 
-  /** 공식 공지의 발송이면 공지 ID, 일반 알림이면 null. 공지 하나에 발송 하나다(부분 UNIQUE). */
+  /** 공식 공지의 발송(첫 발송·리마인드)이면 공지 ID, 일반 알림이면 null. 첫 발송은 공지당 하나다(부분 UNIQUE, is_reminder = false). */
   @Column(name = "notice_id")
   private Long noticeId;
+
+  /** 공식 공지의 리마인드 발송이면 true. 첫 발송만 공지당 하나다(uk_alarms_notice_id는 false 행만 본다). */
+  @Column(name = "is_reminder", nullable = false)
+  private boolean isReminder;
 
   @Builder(access = PRIVATE)
   private AlarmEntity(
@@ -113,7 +117,8 @@ public class AlarmEntity extends BaseEntity {
       AlarmLinkType linkType,
       LocalDateTime intendedAt,
       LocalDateTime sendAt,
-      Long noticeId) {
+      Long noticeId,
+      boolean isReminder) {
     this.status = status;
     this.type = type;
     this.sendAction = sendAction;
@@ -129,6 +134,7 @@ public class AlarmEntity extends BaseEntity {
     this.intendedAt = intendedAt;
     this.sendAt = sendAt;
     this.noticeId = noticeId;
+    this.isReminder = isReminder;
   }
 
   public static AlarmEntity from(Alarm alarm) {
@@ -150,6 +156,7 @@ public class AlarmEntity extends BaseEntity {
         .intendedAt(alarm.intendedAt())
         .sendAt(alarm.sendAt())
         .noticeId(alarm.noticeId())
+        .isReminder(alarm.isReminder())
         .build();
   }
 
@@ -157,10 +164,22 @@ public class AlarmEntity extends BaseEntity {
     AlarmTarget target = new AlarmTarget(sendAction, targetPart, targetType, generation, targetIds);
     AlarmContent alarmContent = new AlarmContent(category, title, content, linkPath, linkType);
     return new Alarm(
-        id, status, type, target, alarmContent, intendedAt, sendAt, getCreatedAt(), noticeId);
+        id,
+        status,
+        type,
+        target,
+        alarmContent,
+        intendedAt,
+        sendAt,
+        getCreatedAt(),
+        noticeId,
+        isReminder);
   }
 
-  /** 저장된 알림의 변경을 반영한다. 상태와 발송 시각, 그리고 발송 전 예약 공지의 수정(푸시 문구, 예약 시각)이 대상이다. 발송 대상과 공지 연결은 바꾸지 않는다. */
+  /**
+   * 저장된 알림의 변경을 반영한다. 상태와 발송 시각, 그리고 발송 전 예약 공지의 수정(푸시 문구, 예약 시각)이 대상이다. 발송 대상, 공지 연결, 리마인드 여부는 바꾸지
+   * 않는다.
+   */
   public void apply(Alarm alarm) {
     AlarmContent alarmContent = alarm.content();
     this.status = alarm.status();

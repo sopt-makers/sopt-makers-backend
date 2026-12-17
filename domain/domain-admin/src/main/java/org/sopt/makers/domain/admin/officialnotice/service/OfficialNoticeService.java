@@ -24,6 +24,7 @@ import org.sopt.makers.domain.admin.alarm.AlarmTarget;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetPart;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.sopt.makers.domain.admin.alarm.AlarmType;
+import org.sopt.makers.domain.admin.alarm.NoticeReminderSummary;
 import org.sopt.makers.domain.admin.alarm.port.AlarmInstantSenderPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleDeleterPort;
@@ -32,6 +33,7 @@ import org.sopt.makers.domain.admin.alarm.service.AlarmTargetResolver;
 import org.sopt.makers.domain.admin.auth.AdminAccount;
 import org.sopt.makers.domain.admin.auth.port.AdminAccountRepositoryPort;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
+import org.sopt.makers.domain.admin.officialnotice.OfficialNoticeWithAlarm;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
 import org.sopt.makers.domain.admin.officialnotice.port.OfficialNoticeRepositoryPort;
@@ -68,6 +70,12 @@ public class OfficialNoticeService {
   static final int PUSH_CONTENT_MAX_LENGTH = 100;
 
   private static final String ELLIPSIS = "...";
+
+  /** 리마인드 푸시 제목 앞에 붙인다. */
+  static final String REMINDER_TITLE_PREFIX = "[리마인드] ";
+
+  /** alarms.title 컬럼 길이(VARCHAR 255). */
+  static final int PUSH_TITLE_MAX_LENGTH = 255;
 
   /** 예약 발송을 받는 시각 [08:00, 21:00). 입력값(KST 벽시계 시각)의 시각만 보므로 서버 시간대와 무관하다. */
   private static final LocalTime SCHEDULE_WINDOW_START = LocalTime.of(8, 0);
@@ -164,7 +172,13 @@ public class OfficialNoticeService {
    */
   public NoticeDetailView getNotice(long noticeId) {
     OfficialNotice notice = findNotice(noticeId);
-    NoticeView view = NoticeView.of(notice, findAlarm(noticeId), LocalDateTime.now(clock));
+    // 발송 정보가 없으면(404) 리마인드 집계를 읽지 않는다.
+    Alarm alarm = findAlarm(noticeId);
+    NoticeReminderSummary reminders =
+        alarmRepositoryPort
+            .findReminderSummaries(List.of(noticeId))
+            .getOrDefault(noticeId, NoticeReminderSummary.NONE);
+    NoticeView view = NoticeView.of(notice, alarm, reminders, LocalDateTime.now(clock));
     Map<Long, NoticeAuthor> authors = findAuthors(notice.createdBy(), notice.updatedBy());
     return new NoticeDetailView(
         view, authorOf(authors, notice.createdBy()), authorOf(authors, notice.updatedBy()));
@@ -172,9 +186,21 @@ public class OfficialNoticeService {
 
   public NoticeListResult getNotices(Integer generation, AlarmStatus status, int page, int size) {
     LocalDateTime now = LocalDateTime.now(clock);
+    List<OfficialNoticeWithAlarm> rows =
+        noticeRepositoryPort.findAllWithAlarm(generation, status, now, page, size);
+    // 리마인드 집계는 공지 ID들로 한 번에 읽는다.
+    Map<Long, NoticeReminderSummary> reminders =
+        alarmRepositoryPort.findReminderSummaries(
+            rows.stream().map(row -> row.notice().id()).toList());
     List<NoticeView> notices =
-        noticeRepositoryPort.findAllWithAlarm(generation, status, now, page, size).stream()
-            .map(row -> NoticeView.of(row.notice(), row.alarm(), now))
+        rows.stream()
+            .map(
+                row ->
+                    NoticeView.of(
+                        row.notice(),
+                        row.alarm(),
+                        reminders.getOrDefault(row.notice().id(), NoticeReminderSummary.NONE),
+                        now))
             .toList();
     return new NoticeListResult(notices, noticeRepositoryPort.count(generation, status, now));
   }
@@ -268,6 +294,36 @@ public class OfficialNoticeService {
     }
   }
 
+  /**
+   * 발송된 공지를 첫 발송과 같은 대상에게 즉시 다시 보낸다. 푸시 제목은 "[리마인드] " + 현재 공지 제목, 본문·링크는 현재 공지 내용이다. 예약 가능
+   * 시간(08:00~20:59) 제한은 받지 않는다.
+   *
+   * <p>발송 기록은 alarms에 리마인드 행으로 쌓고, 공지 행은 건드리지 않는다(updatedAt이 바뀌면 "수정됨"으로 보인다).
+   *
+   * <p>첫 발송을 잠가 같은 공지의 수정·삭제와 차례로 처리한다. 같은 공지의 리마인드도 차례로 처리되지만 중복으로 보고 거절하지는 않는다. 새 4xx가 생기면 레거시와
+   * 계약이 달라지므로, 중복 클릭은 어드민 화면이 막는다.
+   *
+   * <p>push 호출이 실패하면 리마인드 행은 롤백된다. 실제로는 나갔는데 실패로 보이는 경우(응답 지연, 앱 서버 웹훅 실패로 인한 500)에는 푸시만 남고 기록은 없다.
+   * 클래스 설명의 외부 호출 정합성과 같은 한계다.
+   */
+  @Transactional
+  public void sendReminder(long noticeId) {
+    Alarm firstSend = findAlarmForUpdate(noticeId);
+    OfficialNotice notice = findNotice(noticeId);
+    LocalDateTime now = LocalDateTime.now(clock);
+    // 발송 전 예약과 실패한 발송은 받은 사람이 없다.
+    if (!firstSend.isSent(now)) {
+      throw new OfficialNoticeException(OfficialNoticeFailure.NOTICE_NOT_SENT);
+    }
+    // 공지 즉시 발송과 같이 저장을 먼저 한다. push 호출이 실패하면 리마인드 행도 롤백된다.
+    Alarm reminder =
+        alarmRepositoryPort.save(
+            Alarm.noticeReminder(
+                firstSend, toPushContent(notice, reminderTitle(notice.title())), now));
+    alarmInstantSenderPort.send(reminder);
+    alarmRepositoryPort.save(reminder.complete(LocalDateTime.now(clock)));
+  }
+
   private static OfficialNotice applyUpdate(
       OfficialNotice notice, UpdateNoticeCommand command, Long adminId, LocalDateTime now) {
     return notice.update(
@@ -311,29 +367,43 @@ public class OfficialNoticeService {
 
   private Alarm findAlarmForUpdate(long noticeId) {
     return alarmRepositoryPort
-        .findByNoticeIdForUpdate(noticeId)
+        .findFirstSendByNoticeIdForUpdate(noticeId)
         .orElseThrow(() -> new OfficialNoticeException(OfficialNoticeFailure.NOT_FOUND_NOTICE));
   }
 
   private Alarm findAlarm(long noticeId) {
     return alarmRepositoryPort
-        .findByNoticeId(noticeId)
+        .findFirstSendByNoticeId(noticeId)
         .orElseThrow(() -> new OfficialNoticeException(OfficialNoticeFailure.NOT_FOUND_NOTICE));
   }
 
   /** 푸시 문구는 공지 제목과 본문 앞부분으로 채운다. 카테고리는 공식 공지(OFFICIAL_NOTICE)다. */
   private static AlarmContent toPushContent(OfficialNotice notice) {
+    return toPushContent(notice, notice.title());
+  }
+
+  private static AlarmContent toPushContent(OfficialNotice notice, String pushTitle) {
     String pushBody = abbreviateForPush(notice.content());
     return switch (notice.linkType()) {
       case WEB ->
           AlarmContent.withWebLink(
-              notice.title(), pushBody, AlarmCategory.OFFICIAL_NOTICE, notice.linkPath());
+              pushTitle, pushBody, AlarmCategory.OFFICIAL_NOTICE, notice.linkPath());
       case APP ->
           AlarmContent.withAppLink(
-              notice.title(), pushBody, AlarmCategory.OFFICIAL_NOTICE, notice.linkPath());
-      case NONE ->
-          AlarmContent.withoutLink(notice.title(), pushBody, AlarmCategory.OFFICIAL_NOTICE);
+              pushTitle, pushBody, AlarmCategory.OFFICIAL_NOTICE, notice.linkPath());
+      case NONE -> AlarmContent.withoutLink(pushTitle, pushBody, AlarmCategory.OFFICIAL_NOTICE);
     };
+  }
+
+  /**
+   * "[리마인드] " + 제목. alarms.title(VARCHAR 255)을 넘지 않게 코드포인트 단위로 자른다. 20자 제한 전에 만든 긴 제목의 공지만 해당한다.
+   */
+  static String reminderTitle(String title) {
+    String reminderTitle = REMINDER_TITLE_PREFIX + title;
+    if (reminderTitle.codePointCount(0, reminderTitle.length()) <= PUSH_TITLE_MAX_LENGTH) {
+      return reminderTitle;
+    }
+    return reminderTitle.substring(0, reminderTitle.offsetByCodePoints(0, PUSH_TITLE_MAX_LENGTH));
   }
 
   /**
@@ -445,22 +515,29 @@ public class OfficialNoticeService {
    * @param targetCount 발송 대상 인원(저장한 대상 수). 전체 발송(ALL)은 push가 토픽으로 앱 사용자 전원에게 보내 서버가 수신자 수를 정할 수 없어
    *     null
    * @param editedAfterSend 첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt). 즉시 발송도 intendedAt이 발송
-   *     시각이다
+   *     시각이다. 리마인드는 공지 행을 바꾸지 않으므로 수정으로 보지 않는다
+   * @param reminders 리마인드 횟수와 마지막 리마인드 시각
    */
   public record NoticeView(
       OfficialNotice notice,
       Alarm alarm,
       AlarmStatus status,
       Integer targetCount,
-      boolean editedAfterSend) {
+      boolean editedAfterSend,
+      NoticeReminderSummary reminders) {
 
-    static NoticeView of(OfficialNotice notice, Alarm alarm, LocalDateTime now) {
+    /**
+     * @param alarm 공지의 첫 발송
+     */
+    static NoticeView of(
+        OfficialNotice notice, Alarm alarm, NoticeReminderSummary reminders, LocalDateTime now) {
       return new NoticeView(
           notice,
           alarm,
           alarm.statusAt(now),
           targetCountOf(alarm.target()),
-          isEditedAfterSend(notice, alarm, now));
+          isEditedAfterSend(notice, alarm, now),
+          reminders);
     }
 
     private static Integer targetCountOf(AlarmTarget target) {

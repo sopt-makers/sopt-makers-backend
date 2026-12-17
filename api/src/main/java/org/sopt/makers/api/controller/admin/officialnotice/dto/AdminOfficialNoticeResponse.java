@@ -29,7 +29,11 @@ public sealed interface AdminOfficialNoticeResponse
   String SEND_AT_DESCRIPTION =
       "push가 발송 완료를 알려 온 시각. status가 COMPLETED인데 null이면 발송 확인이 안 된 것이다(콜백 지연·실패, push 거절 등)";
   String TARGET_COUNT_DESCRIPTION = "발송 대상 인원(저장한 대상 수). 전체 발송(ALL)은 서버가 수신자 수를 정할 수 없어 null";
-  String EDITED_AFTER_SEND_DESCRIPTION = "첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt)";
+  String EDITED_AFTER_SEND_DESCRIPTION =
+      "첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt). 리마인드는 수정으로 보지 않는다";
+  String READ_COUNT_DESCRIPTION = "확인 인원. 앱 알림함의 읽음 집계를 붙이기 전이라 항상 null";
+  String REMINDER_COUNT_DESCRIPTION = "리마인드 발송 횟수";
+  String LAST_REMINDED_AT_DESCRIPTION = "마지막 리마인드 시각. 리마인드가 없으면 null";
 
   /**
    * @param id 공지 ID
@@ -70,9 +74,12 @@ public sealed interface AdminOfficialNoticeResponse
       AlarmTargetPart targetPart,
       Integer targetGeneration,
       @Schema(description = TARGET_COUNT_DESCRIPTION) Integer targetCount,
+      @Schema(description = READ_COUNT_DESCRIPTION) Long readCount,
       LocalDateTime intendedAt,
       @Schema(description = SEND_AT_DESCRIPTION) LocalDateTime sendAt,
       @Schema(description = EDITED_AFTER_SEND_DESCRIPTION) boolean editedAfterSend,
+      @Schema(description = REMINDER_COUNT_DESCRIPTION) long reminderCount,
+      @Schema(description = LAST_REMINDED_AT_DESCRIPTION) LocalDateTime lastRemindedAt,
       @Schema(description = "작성한 관리자. 작성자를 기록하기 전에 만든 공지나 지워진 계정이면 null") NoticeAdmin createdBy,
       @Schema(
               description =
@@ -101,9 +108,12 @@ public sealed interface AdminOfficialNoticeResponse
           alarm.target().targetPart(),
           alarm.target().generation(),
           view.targetCount(),
+          null,
           alarm.intendedAt(),
           alarm.sendAt(),
           view.editedAfterSend(),
+          view.reminders().count(),
+          view.reminders().lastRemindedAt(),
           NoticeAdmin.from(detail.createdBy()),
           NoticeAdmin.from(detail.updatedBy()),
           notice.createdAt(),
@@ -136,9 +146,12 @@ public sealed interface AdminOfficialNoticeResponse
         AlarmTargetPart targetPart,
         Integer targetGeneration,
         @Schema(description = TARGET_COUNT_DESCRIPTION) Integer targetCount,
+        @Schema(description = READ_COUNT_DESCRIPTION) Long readCount,
         LocalDateTime intendedAt,
         @Schema(description = SEND_AT_DESCRIPTION) LocalDateTime sendAt,
         @Schema(description = EDITED_AFTER_SEND_DESCRIPTION) boolean editedAfterSend,
+        @Schema(description = REMINDER_COUNT_DESCRIPTION) long reminderCount,
+        @Schema(description = LAST_REMINDED_AT_DESCRIPTION) LocalDateTime lastRemindedAt,
         LocalDateTime createdAt) {
 
       private static NoticeSummary from(NoticeView view) {
@@ -154,9 +167,12 @@ public sealed interface AdminOfficialNoticeResponse
             alarm.target().targetPart(),
             alarm.target().generation(),
             view.targetCount(),
+            null,
             alarm.intendedAt(),
             alarm.sendAt(),
             view.editedAfterSend(),
+            view.reminders().count(),
+            view.reminders().lastRemindedAt(),
             notice.createdAt());
       }
     }

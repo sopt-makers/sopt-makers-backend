@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -19,6 +20,7 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +37,9 @@ import org.sopt.makers.domain.admin.alarm.AlarmTarget;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetPart;
 import org.sopt.makers.domain.admin.alarm.AlarmTargetType;
 import org.sopt.makers.domain.admin.alarm.AlarmType;
+import org.sopt.makers.domain.admin.alarm.NoticeReminderSummary;
+import org.sopt.makers.domain.admin.alarm.exception.AlarmException;
+import org.sopt.makers.domain.admin.alarm.exception.AlarmFailure;
 import org.sopt.makers.domain.admin.alarm.port.AlarmInstantSenderPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmRepositoryPort;
 import org.sopt.makers.domain.admin.alarm.port.AlarmScheduleDeleterPort;
@@ -44,6 +49,7 @@ import org.sopt.makers.domain.admin.auth.AdminAccount;
 import org.sopt.makers.domain.admin.auth.AdminAccountType;
 import org.sopt.makers.domain.admin.auth.port.AdminAccountRepositoryPort;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
+import org.sopt.makers.domain.admin.officialnotice.OfficialNoticeWithAlarm;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
 import org.sopt.makers.domain.admin.officialnotice.port.OfficialNoticeRepositoryPort;
@@ -118,7 +124,8 @@ class OfficialNoticeServiceTest {
                       a.intendedAt(),
                       a.sendAt(),
                       NOW,
-                      a.noticeId());
+                      a.noticeId(),
+                      a.isReminder());
             });
     when(targetResolver.resolveTargetIds(any(), anyInt())).thenReturn(List.of("1", "2"));
   }
@@ -502,15 +509,18 @@ class OfficialNoticeServiceTest {
             null);
 
     OfficialNoticeService.NoticeView edited =
-        OfficialNoticeService.NoticeView.of(editedLater, csv, NOW);
+        OfficialNoticeService.NoticeView.of(editedLater, csv, NoticeReminderSummary.NONE, NOW);
     assertThat(edited.targetCount()).isEqualTo(3);
     assertThat(edited.editedAfterSend()).isTrue();
-    assertThat(OfficialNoticeService.NoticeView.of(notEdited, csv, NOW).editedAfterSend())
+    assertThat(
+            OfficialNoticeService.NoticeView.of(notEdited, csv, NoticeReminderSummary.NONE, NOW)
+                .editedAfterSend())
         .isFalse();
 
     // 예약 시각 전이면 수정해도 발송 뒤 수정이 아니다. 전체 발송의 대상 인원은 null이다
     OfficialNoticeService.NoticeView waiting =
-        OfficialNoticeService.NoticeView.of(editedLater, reserved(NOW.plusHours(1)), NOW);
+        OfficialNoticeService.NoticeView.of(
+            editedLater, reserved(NOW.plusHours(1)), NoticeReminderSummary.NONE, NOW);
     assertThat(waiting.editedAfterSend()).isFalse();
     assertThat(waiting.targetCount()).isNull();
   }
@@ -573,14 +583,173 @@ class OfficialNoticeServiceTest {
     verify(imageService).validate(List.of("new.png"), List.of("old.png"));
   }
 
+  @Test
+  @DisplayName("리마인드는 첫 발송의 대상에게 [리마인드] 제목과 현재 본문·링크로 즉시 보내고, 공지 행은 건드리지 않는다")
+  void sendsReminder() {
+    Alarm firstSend =
+        new Alarm(
+            ALARM_ID,
+            AlarmStatus.COMPLETED,
+            AlarmType.RESERVED,
+            AlarmTarget.partialForCsv(CURRENT_GENERATION, List.of("1", "2", "3")),
+            AlarmContent.withoutLink("옛 제목", "옛 본문", AlarmCategory.OFFICIAL_NOTICE),
+            NOW.minusDays(1),
+            NOW.minusDays(1),
+            NOW.minusDays(2),
+            NOTICE_ID);
+    OfficialNotice notice =
+        new OfficialNotice(
+            NOTICE_ID,
+            "현재 제목",
+            "현재 본문",
+            AlarmLinkType.WEB,
+            "https://sopt.org",
+            List.of(),
+            null,
+            NOW.minusDays(2),
+            NOW.minusHours(1),
+            null,
+            null);
+    givenNoticeAndAlarm(notice, firstSend);
+
+    service.sendReminder(NOTICE_ID);
+
+    ArgumentCaptor<Alarm> sent = ArgumentCaptor.forClass(Alarm.class);
+    ArgumentCaptor<Alarm> saved = ArgumentCaptor.forClass(Alarm.class);
+    InOrder order = inOrder(alarmPort, noticePort, instantSender);
+    order.verify(alarmPort).findFirstSendByNoticeIdForUpdate(NOTICE_ID);
+    order.verify(noticePort).findActiveById(NOTICE_ID);
+    order.verify(alarmPort).save(any());
+    order.verify(instantSender).send(sent.capture());
+    order.verify(alarmPort).save(saved.capture());
+    Alarm reminder = sent.getValue();
+    assertThat(reminder.isReminder()).isTrue();
+    assertThat(reminder.noticeId()).isEqualTo(NOTICE_ID);
+    assertThat(reminder.type()).isEqualTo(AlarmType.INSTANT);
+    assertThat(reminder.intendedAt()).isEqualTo(NOW);
+    assertThat(reminder.target()).isEqualTo(firstSend.target());
+    assertThat(reminder.content().title()).isEqualTo("[리마인드] 현재 제목");
+    assertThat(reminder.content().content()).isEqualTo("현재 본문");
+    assertThat(reminder.content().linkType()).isEqualTo(AlarmLinkType.WEB);
+    assertThat(reminder.content().linkPath()).isEqualTo("https://sopt.org");
+    assertThat(reminder.content().category()).isEqualTo(AlarmCategory.OFFICIAL_NOTICE);
+    assertThat(saved.getValue().id()).isEqualTo(reminder.id());
+    assertThat(saved.getValue().isReminder()).isTrue();
+    assertThat(saved.getValue().sendAt()).isEqualTo(NOW);
+    // 대상은 다시 계산하지 않고, 첫 발송과 공지 행은 그대로 둔다
+    verifyNoInteractions(targetResolver);
+    verify(noticePort, never()).save(any());
+    verify(alarmPort, times(2)).save(any());
+  }
+
+  @Test
+  @DisplayName("발송 전 예약이나 실패한 발송은 리마인드하지 않는다(예약 시각이 지나면 상태 콜백 없이도 보낸다)")
+  void rejectsReminderBeforeSend() {
+    givenNoticeAndAlarm(reserved(NOW.plusHours(1)));
+    assertFailure(() -> service.sendReminder(NOTICE_ID), OfficialNoticeFailure.NOTICE_NOT_SENT);
+
+    Alarm failed =
+        new Alarm(
+            ALARM_ID,
+            AlarmStatus.FAILED,
+            AlarmType.RESERVED,
+            AlarmTarget.all(CURRENT_GENERATION),
+            AlarmContent.withoutLink("제목", "본문", AlarmCategory.OFFICIAL_NOTICE),
+            NOW.minusHours(1),
+            null,
+            NOW.minusDays(1),
+            NOTICE_ID);
+    givenNoticeAndAlarm(failed);
+    assertFailure(() -> service.sendReminder(NOTICE_ID), OfficialNoticeFailure.NOTICE_NOT_SENT);
+    verifyNoInteractions(instantSender);
+    verify(alarmPort, never()).save(any());
+
+    // 예약 시각이 지난 예약은 성공 콜백 전(SCHEDULED)이어도 발송된 것으로 본다. 예약 가능 시간 제한도 받지 않는다
+    givenNoticeAndAlarm(reserved(NOW.minusMinutes(1)));
+    service.sendReminder(NOTICE_ID);
+    verify(instantSender).send(any());
+  }
+
+  @Test
+  @DisplayName("push 호출이 실패하면 예외를 그대로 올리고 완료로 기록하지 않는다(리마인드 행은 트랜잭션과 함께 롤백된다)")
+  void propagatesReminderSendFailure() {
+    givenNoticeAndAlarm(reserved(NOW.minusHours(1)));
+    doThrow(new AlarmException(AlarmFailure.FAIL_SEND_ALARM)).when(instantSender).send(any());
+
+    assertThatThrownBy(() -> service.sendReminder(NOTICE_ID)).isInstanceOf(AlarmException.class);
+    verify(alarmPort, times(1)).save(any());
+  }
+
+  @Test
+  @DisplayName("지워진 공지는 리마인드하지 않는다(404)")
+  void rejectsReminderForDeletedNotice() {
+    when(alarmPort.findFirstSendByNoticeIdForUpdate(NOTICE_ID))
+        .thenReturn(Optional.of(reserved(NOW.minusHours(1))));
+    when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.empty());
+
+    assertFailure(() -> service.sendReminder(NOTICE_ID), OfficialNoticeFailure.NOT_FOUND_NOTICE);
+    verifyNoInteractions(instantSender);
+  }
+
+  @Test
+  @DisplayName("리마인드 제목은 alarms.title 길이(255)에서 코드포인트 단위로 자른다")
+  void truncatesReminderTitle() {
+    assertThat(OfficialNoticeService.reminderTitle("공지")).isEqualTo("[리마인드] 공지");
+
+    String longTitle = "😀".repeat(300);
+    String title = OfficialNoticeService.reminderTitle(longTitle);
+    assertThat(title.codePointCount(0, title.length()))
+        .isEqualTo(OfficialNoticeService.PUSH_TITLE_MAX_LENGTH);
+    assertThat(title).startsWith("[리마인드] 😀").endsWith("😀");
+  }
+
+  @Test
+  @DisplayName("목록·상세의 리마인드 집계는 공지 ID들로 한 번에 읽고, 없으면 0회·null이다")
+  void viewsReminderSummaries() {
+    OfficialNotice reminded = notice("제목", null, null);
+    OfficialNotice other =
+        new OfficialNotice(
+            NOTICE_ID + 1,
+            "다른 공지",
+            "본문",
+            AlarmLinkType.NONE,
+            null,
+            List.of(),
+            null,
+            NOW.minusDays(1),
+            NOW.minusDays(1),
+            null,
+            null);
+    Alarm alarm = reserved(NOW.minusHours(1));
+    when(noticePort.findAllWithAlarm(null, null, NOW, 0, 20))
+        .thenReturn(
+            List.of(
+                new OfficialNoticeWithAlarm(reminded, alarm),
+                new OfficialNoticeWithAlarm(other, alarm)));
+    NoticeReminderSummary summary = new NoticeReminderSummary(2, NOW.minusMinutes(5));
+    when(alarmPort.findReminderSummaries(List.of(NOTICE_ID, NOTICE_ID + 1)))
+        .thenReturn(Map.of(NOTICE_ID, summary));
+
+    List<OfficialNoticeService.NoticeView> views = service.getNotices(null, null, 0, 20).notices();
+
+    assertThat(views.get(0).reminders()).isEqualTo(summary);
+    assertThat(views.get(1).reminders()).isEqualTo(NoticeReminderSummary.NONE);
+    verify(alarmPort).findReminderSummaries(any());
+
+    givenNoticeAndAlarm(alarm);
+    when(alarmPort.findReminderSummaries(List.of(NOTICE_ID)))
+        .thenReturn(Map.of(NOTICE_ID, summary));
+    assertThat(service.getNotice(NOTICE_ID).view().reminders()).isEqualTo(summary);
+  }
+
   private void givenNoticeAndAlarm(Alarm alarm) {
     givenNoticeAndAlarm(notice("제목", null, null), alarm);
   }
 
   private void givenNoticeAndAlarm(OfficialNotice notice, Alarm alarm) {
     when(noticePort.findActiveById(NOTICE_ID)).thenReturn(Optional.of(notice));
-    when(alarmPort.findByNoticeId(NOTICE_ID)).thenReturn(Optional.of(alarm));
-    when(alarmPort.findByNoticeIdForUpdate(NOTICE_ID)).thenReturn(Optional.of(alarm));
+    when(alarmPort.findFirstSendByNoticeId(NOTICE_ID)).thenReturn(Optional.of(alarm));
+    when(alarmPort.findFirstSendByNoticeIdForUpdate(NOTICE_ID)).thenReturn(Optional.of(alarm));
   }
 
   private static Alarm reserved(LocalDateTime intendedAt) {
@@ -736,10 +905,10 @@ class OfficialNoticeServiceTest {
     service.deleteNotice(NOTICE_ID);
 
     InOrder order = inOrder(alarmPort, noticePort);
-    order.verify(alarmPort).findByNoticeIdForUpdate(NOTICE_ID);
+    order.verify(alarmPort).findFirstSendByNoticeIdForUpdate(NOTICE_ID);
     order.verify(noticePort).findActiveById(NOTICE_ID);
-    order.verify(alarmPort).findByNoticeIdForUpdate(NOTICE_ID);
+    order.verify(alarmPort).findFirstSendByNoticeIdForUpdate(NOTICE_ID);
     order.verify(noticePort).findActiveById(NOTICE_ID);
-    verify(alarmPort, never()).findByNoticeId(NOTICE_ID);
+    verify(alarmPort, never()).findFirstSendByNoticeId(NOTICE_ID);
   }
 }

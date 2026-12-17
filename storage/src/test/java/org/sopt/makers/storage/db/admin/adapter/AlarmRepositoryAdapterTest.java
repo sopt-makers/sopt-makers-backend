@@ -3,12 +3,15 @@ package org.sopt.makers.storage.db.admin.adapter;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.sopt.makers.domain.admin.alarm.Alarm;
 import org.sopt.makers.domain.admin.alarm.AlarmCategory;
 import org.sopt.makers.domain.admin.alarm.AlarmContent;
 import org.sopt.makers.domain.admin.alarm.AlarmTarget;
+import org.sopt.makers.domain.admin.alarm.NoticeReminderSummary;
 import org.sopt.makers.storage.support.AdminJpaTestConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -51,8 +54,11 @@ class AlarmRepositoryAdapterTest {
         adapter.save(Alarm.scheduled(AlarmTarget.all(37), NOTICE_PUSH, AT).withNoticeId(7L));
     clear();
 
-    assertThat(adapter.findByNoticeId(7L)).get().extracting(Alarm::id).isEqualTo(saved.id());
-    assertThat(adapter.findByNoticeId(8L)).isEmpty();
+    assertThat(adapter.findFirstSendByNoticeId(7L))
+        .get()
+        .extracting(Alarm::id)
+        .isEqualTo(saved.id());
+    assertThat(adapter.findFirstSendByNoticeId(8L)).isEmpty();
   }
 
   @Test
@@ -68,10 +74,28 @@ class AlarmRepositoryAdapterTest {
             AT.plusHours(1)));
     clear();
 
-    Alarm found = adapter.findByNoticeId(7L).orElseThrow();
+    Alarm found = adapter.findFirstSendByNoticeId(7L).orElseThrow();
     assertThat(found.content().title()).isEqualTo("새 제목");
     assertThat(found.intendedAt()).isEqualTo(AT.plusHours(1));
     assertThat(found.noticeId()).isEqualTo(7L);
+  }
+
+  @Test
+  @DisplayName("리마인드는 공지별 횟수와 마지막 시각으로 집계하고, 리마인드가 없는 공지는 결과에 없다")
+  void summarizesReminders() {
+    Alarm first =
+        adapter.save(
+            Alarm.instant(AlarmTarget.partialForCsv(37, List.of("1", "2")), NOTICE_PUSH)
+                .withNoticeId(7L));
+    adapter.save(Alarm.scheduled(AlarmTarget.all(37), NOTICE_PUSH, AT).withNoticeId(8L));
+    adapter.save(Alarm.noticeReminder(first, NOTICE_PUSH, AT));
+    adapter.save(Alarm.noticeReminder(first, NOTICE_PUSH, AT.plusHours(2)));
+    clear();
+
+    Map<Long, NoticeReminderSummary> summaries = adapter.findReminderSummaries(List.of(7L, 8L));
+    assertThat(summaries).containsOnlyKeys(7L);
+    assertThat(summaries.get(7L)).isEqualTo(new NoticeReminderSummary(2, AT.plusHours(2)));
+    assertThat(adapter.findReminderSummaries(List.of())).isEmpty();
   }
 
   private void clear() {

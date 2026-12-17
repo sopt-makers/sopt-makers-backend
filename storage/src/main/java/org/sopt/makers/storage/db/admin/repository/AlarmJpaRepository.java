@@ -12,9 +12,10 @@ import org.springframework.data.repository.query.Param;
 public interface AlarmJpaRepository
     extends JpaRepository<AlarmEntity, Long>, AlarmQuerydslRepository {
 
-  Optional<AlarmEntity> findByNoticeId(Long noticeId);
+  /** 공지의 첫 발송. 리마인드 발송은 같은 공지에 여러 행이 있어 뺀다. */
+  Optional<AlarmEntity> findByNoticeIdAndIsReminderFalse(Long noticeId);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("select a from AlarmEntity a where a.noticeId = :noticeId")
+  @Query("select a from AlarmEntity a where a.noticeId = :noticeId and a.isReminder = false")
   Optional<AlarmEntity> findByNoticeIdForUpdate(@Param("noticeId") Long noticeId);
 }

@@ -7,6 +7,7 @@ import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialN
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_GET_NOTICE_TARGET_COUNT;
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_SCHEDULE_NOTICE;
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_SEND_NOTICE;
+import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_SEND_NOTICE_REMINDER;
 import static org.sopt.makers.api.controller.admin.officialnotice.AdminOfficialNoticeSuccessCode.SUCCESS_UPDATE_NOTICE;
 
 import jakarta.validation.Valid;
@@ -114,5 +115,12 @@ public class AdminOfficialNoticeController implements AdminOfficialNoticeApi {
   public ResponseEntity<BaseResponse<?>> deleteNotice(@PathVariable long noticeId) {
     noticeService.deleteNotice(noticeId);
     return ResponseFactory.success(SUCCESS_DELETE_NOTICE);
+  }
+
+  @Override
+  @PostMapping("/{noticeId}/reminders")
+  public ResponseEntity<BaseResponse<?>> sendReminder(@PathVariable long noticeId) {
+    noticeService.sendReminder(noticeId);
+    return ResponseFactory.success(SUCCESS_SEND_NOTICE_REMINDER);
   }
 }

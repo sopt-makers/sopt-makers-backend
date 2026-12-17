@@ -106,4 +106,16 @@ public interface AdminOfficialNoticeApi {
         @ApiResponse(responseCode = "404", description = "공지가 존재하지 않습니다.")
       })
   ResponseEntity<BaseResponse<?>> deleteNotice(long noticeId);
+
+  @Operation(
+      summary = "공지 리마인드 발송",
+      description =
+          "발송된 공지를 첫 발송과 같은 대상에게 즉시 다시 보낸다. 푸시 제목은 \"[리마인드] \" + 현재 공지 제목,"
+              + " 본문·링크는 현재 공지 내용이다. 발송 시각 제한은 없다. 공지 내용(updatedAt)은 바뀌지 않는다.",
+      responses = {
+        @ApiResponse(responseCode = "201", description = "공지 리마인드 발송 성공"),
+        @ApiResponse(responseCode = "400", description = "발송되지 않은(발송 전·실패) 공지이거나 발송에 실패했습니다."),
+        @ApiResponse(responseCode = "404", description = "공지가 존재하지 않습니다.")
+      })
+  ResponseEntity<BaseResponse<?>> sendReminder(long noticeId);
 }
