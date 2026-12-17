@@ -35,6 +35,7 @@ import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.crew.meeting.MeetingApply;
 import org.sopt.makers.domain.crew.meeting.facade.MeetingFacade;
 import org.sopt.makers.domain.crew.meeting.service.MeetingService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,6 +46,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -57,20 +59,21 @@ public class MeetingController implements MeetingApi {
 
   @Override
   @PostMapping
-  public ResponseEntity<BaseResponse<?>> createMeeting(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<CreateMeetingResponse>> createMeeting(
       @Valid @RequestBody CreateMeetingRequest request, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         CREATE_MEETING,
         CreateMeetingResponse.from(meetingFacade.createMeeting(request.toCommand(), userId)));
   }
 
   @Override
   @PatchMapping("/{meetingId}")
-  public ResponseEntity<BaseResponse<?>> updateMeeting(
+  public ResponseEntity<BaseResponse<MeetingDetailResponse>> updateMeeting(
       @PathVariable Long meetingId,
       @Valid @RequestBody UpdateMeetingRequest request,
       @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         UPDATE_MEETING,
         MeetingDetailResponse.from(
             meetingFacade.updateMeeting(meetingId, request.toCommand(), userId)));
@@ -78,59 +81,61 @@ public class MeetingController implements MeetingApi {
 
   @Override
   @DeleteMapping("/{meetingId}")
-  public ResponseEntity<BaseResponse<?>> deleteMeeting(
+  public ResponseEntity<BaseResponse<Void>> deleteMeeting(
       @PathVariable Long meetingId, @CurrentUserId Long userId) {
     meetingFacade.deleteMeeting(meetingId, userId);
-    return ResponseFactory.success(DELETE_MEETING);
+    return ResponseFactory.typedSuccess(DELETE_MEETING);
   }
 
   @Override
   @PostMapping("/apply")
-  public ResponseEntity<BaseResponse<?>> applyGeneralMeeting(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<ApplyMeetingResponse>> applyGeneralMeeting(
       @Valid @RequestBody ApplyMeetingRequest request, @CurrentUserId Long userId) {
     MeetingApply apply = meetingService.applyGeneralMeeting(request.toCommand(), userId);
-    return ResponseFactory.success(APPLY_MEETING, ApplyMeetingResponse.from(apply));
+    return ResponseFactory.typedSuccess(APPLY_MEETING, ApplyMeetingResponse.from(apply));
   }
 
   @Override
   @PostMapping("/event/apply")
-  public ResponseEntity<BaseResponse<?>> applyEventMeeting(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<ApplyMeetingResponse>> applyEventMeeting(
       @Valid @RequestBody ApplyMeetingRequest request, @CurrentUserId Long userId) {
     MeetingApply apply = meetingService.applyEventMeeting(request.toCommand(), userId);
-    return ResponseFactory.success(APPLY_MEETING, ApplyMeetingResponse.from(apply));
+    return ResponseFactory.typedSuccess(APPLY_MEETING, ApplyMeetingResponse.from(apply));
   }
 
   @Override
   @DeleteMapping("/{meetingId}/apply")
-  public ResponseEntity<BaseResponse<?>> cancelApply(
+  public ResponseEntity<BaseResponse<Void>> cancelApply(
       @PathVariable Long meetingId, @CurrentUserId Long userId) {
     meetingService.cancelApply(meetingId, userId);
-    return ResponseFactory.success(CANCEL_APPLY_MEETING);
+    return ResponseFactory.typedSuccess(CANCEL_APPLY_MEETING);
   }
 
   @Override
   @PutMapping("/{meetingId}/apply/status")
-  public ResponseEntity<BaseResponse<?>> updateApplyStatus(
+  public ResponseEntity<BaseResponse<MeetingApplyResponse>> updateApplyStatus(
       @PathVariable Long meetingId,
       @Valid @RequestBody UpdateApplyStatusRequest request,
       @CurrentUserId Long userId) {
     MeetingApply apply = meetingService.updateApplyStatus(meetingId, request.toCommand(), userId);
-    return ResponseFactory.success(UPDATE_APPLY_STATUS, MeetingApplyResponse.from(apply));
+    return ResponseFactory.typedSuccess(UPDATE_APPLY_STATUS, MeetingApplyResponse.from(apply));
   }
 
   @Override
   @GetMapping("/{meetingId}")
-  public ResponseEntity<BaseResponse<?>> getMeeting(
+  public ResponseEntity<BaseResponse<MeetingDetailResponse>> getMeeting(
       @PathVariable Long meetingId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETING, MeetingDetailResponse.from(meetingFacade.getMeetingDetail(meetingId, userId)));
   }
 
   @Override
   @GetMapping
-  public ResponseEntity<BaseResponse<?>> getMeetings(
+  public ResponseEntity<BaseResponse<MeetingSummaryPageResponse>> getMeetings(
       @Valid @ModelAttribute GetMeetingsRequest request) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETINGS,
         MeetingSummaryPageResponse.from(
             meetingFacade.searchMeetings(
@@ -139,9 +144,9 @@ public class MeetingController implements MeetingApi {
 
   @Override
   @GetMapping("/me")
-  public ResponseEntity<BaseResponse<?>> getMyMeetings(
+  public ResponseEntity<BaseResponse<MeetingSummaryPageResponse>> getMyMeetings(
       @Valid @ModelAttribute GetMeetingsRequest request, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETINGS,
         MeetingSummaryPageResponse.from(
             meetingFacade.findMeetingsByCreator(
@@ -150,9 +155,9 @@ public class MeetingController implements MeetingApi {
 
   @Override
   @GetMapping("/me/joined")
-  public ResponseEntity<BaseResponse<?>> getJoinedMeetings(
+  public ResponseEntity<BaseResponse<JoinedMeetingPageResponse>> getJoinedMeetings(
       @Valid @ModelAttribute GetMeetingsRequest request, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_JOINED_MEETINGS,
         JoinedMeetingPageResponse.from(
             meetingFacade.findJoinedMeetings(
@@ -161,27 +166,27 @@ public class MeetingController implements MeetingApi {
 
   @Override
   @GetMapping("/{meetingId}/applicants")
-  public ResponseEntity<BaseResponse<?>> getMeetingApplicants(
+  public ResponseEntity<BaseResponse<MeetingApplicantListResponse>> getMeetingApplicants(
       @PathVariable Long meetingId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETING_APPLICANTS,
         MeetingApplicantListResponse.from(meetingService.getApplicants(meetingId, userId)));
   }
 
   @Override
   @GetMapping("/{meetingId}/participants")
-  public ResponseEntity<BaseResponse<?>> getMeetingParticipants(
+  public ResponseEntity<BaseResponse<MeetingParticipantListResponse>> getMeetingParticipants(
       @PathVariable Long meetingId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETING_PARTICIPANTS,
         MeetingParticipantListResponse.from(meetingService.getParticipants(meetingId, userId)));
   }
 
   @Override
   @GetMapping("/{meetingId}/members")
-  public ResponseEntity<BaseResponse<?>> getMeetingPartMembers(
+  public ResponseEntity<BaseResponse<MeetingPartMembersResponse>> getMeetingPartMembers(
       @PathVariable Long meetingId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETING_MEMBERS,
         MeetingPartMembersResponse.from(meetingService.getMeetingPartMembers(meetingId, userId)));
   }

@@ -14,6 +14,7 @@ import org.sopt.makers.api.controller.crew.flash.dto.FlashDetailResponse;
 import org.sopt.makers.api.controller.crew.flash.dto.UpdateFlashRequest;
 import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.crew.flash.facade.FlashFacade;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -32,28 +34,29 @@ public class FlashController implements FlashApi {
 
   @Override
   @PostMapping
-  public ResponseEntity<BaseResponse<?>> createFlash(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<CreateFlashResponse>> createFlash(
       @Valid @RequestBody CreateFlashRequest request, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         CREATE_FLASH,
         CreateFlashResponse.from(flashFacade.createFlash(request.toCommand(), userId)));
   }
 
   @Override
   @GetMapping("/{meetingId}")
-  public ResponseEntity<BaseResponse<?>> getFlash(
+  public ResponseEntity<BaseResponse<FlashDetailResponse>> getFlash(
       @PathVariable Long meetingId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_FLASH, FlashDetailResponse.from(flashFacade.getFlashDetail(meetingId, userId)));
   }
 
   @Override
   @PutMapping("/{meetingId}")
-  public ResponseEntity<BaseResponse<?>> updateFlash(
+  public ResponseEntity<BaseResponse<Void>> updateFlash(
       @PathVariable Long meetingId,
       @Valid @RequestBody UpdateFlashRequest request,
       @CurrentUserId Long userId) {
     flashFacade.updateFlash(meetingId, request.toCommand(), userId);
-    return ResponseFactory.success(UPDATE_FLASH);
+    return ResponseFactory.typedSuccess(UPDATE_FLASH);
   }
 }
