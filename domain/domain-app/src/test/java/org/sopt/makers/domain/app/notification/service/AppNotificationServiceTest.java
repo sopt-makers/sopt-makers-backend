@@ -8,8 +8,10 @@ import static org.sopt.makers.domain.app.notification.NotificationCategory.NOTIC
 import static org.sopt.makers.domain.app.notification.NotificationCategory.OFFICIAL_NOTICE;
 import static org.sopt.makers.domain.app.notification.NotificationType.SEND;
 import static org.sopt.makers.domain.app.notification.NotificationType.SEND_ALL;
+import static org.sopt.makers.domain.app.notification.exception.NotificationFailure.BULK_READ_NOT_ALLOWED_CATEGORY;
 import static org.sopt.makers.domain.app.notification.exception.NotificationFailure.NOT_FOUND_NOTIFICATION;
 
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -123,14 +125,96 @@ class AppNotificationServiceTest {
   }
 
   @Test
-  @DisplayName("일괄 읽음 처리하면 유저의 알림을 모두 읽음 처리한다")
-  void marksAllAsRead() {
+  @DisplayName("카테고리 없이 일괄 읽음 처리하면 공식 공지를 뺀 전부를 읽음 처리한다")
+  void marksAllAsReadExceptOfficialNotice() {
     notificationRepositoryPort.add(notification(1L, "n1", NOTICE));
-    notificationRepositoryPort.add(notification(1L, "n2", NOTICE));
+    notificationRepositoryPort.add(notification(1L, "n2", NEWS));
+    notificationRepositoryPort.add(notification(1L, "n3", OFFICIAL_NOTICE));
 
     appNotificationService.markAllAsRead(1L, null);
 
+    assertThat(unreadIdsOf(1L)).containsExactly("n3");
+  }
+
+  @Test
+  @DisplayName("카테고리가 빈 목록이어도 공식 공지를 뺀 전부를 읽음 처리한다")
+  void treatsEmptyCategoriesAsOmitted() {
+    notificationRepositoryPort.add(notification(1L, "n1", NOTICE));
+    notificationRepositoryPort.add(notification(1L, "n3", OFFICIAL_NOTICE));
+
+    appNotificationService.markAllAsRead(1L, List.of());
+
+    assertThat(unreadIdsOf(1L)).containsExactly("n3");
+  }
+
+  @Test
+  @DisplayName("카테고리를 주면 그 카테고리만 읽음 처리한다")
+  void marksOnlyGivenCategoriesAsRead() {
+    notificationRepositoryPort.add(notification(1L, "n1", NOTICE));
+    notificationRepositoryPort.add(notification(1L, "n2", NEWS));
+    notificationRepositoryPort.add(notification(2L, "n4", NEWS));
+
+    appNotificationService.markAllAsRead(1L, List.of(NEWS));
+
+    assertThat(unreadIdsOf(1L)).containsExactly("n1");
+    assertThat(unreadIdsOf(2L)).containsExactly("n4");
+  }
+
+  @Test
+  @DisplayName("카테고리에 빈 값이 섞여 있으면 빈 값만 건너뛴다")
+  void skipsBlankCategories() {
+    notificationRepositoryPort.add(notification(1L, "n1", NOTICE));
+    notificationRepositoryPort.add(notification(1L, "n2", NEWS));
+
+    appNotificationService.markAllAsRead(1L, Arrays.asList(NEWS, null));
+
+    assertThat(unreadIdsOf(1L)).containsExactly("n1");
+  }
+
+  @Test
+  @DisplayName("카테고리가 빈 값뿐이면 공식 공지를 뺀 전부를 읽음 처리한다")
+  void treatsOnlyBlankCategoriesAsOmitted() {
+    notificationRepositoryPort.add(notification(1L, "n1", NOTICE));
+    notificationRepositoryPort.add(notification(1L, "n3", OFFICIAL_NOTICE));
+
+    appNotificationService.markAllAsRead(1L, Arrays.asList(null, null));
+
+    assertThat(unreadIdsOf(1L)).containsExactly("n3");
+  }
+
+  @Test
+  @DisplayName("카테고리에 공식 공지가 있으면 거절하고 다른 카테고리도 바꾸지 않는다")
+  void rejectsBulkReadIncludingOfficialNotice() {
+    notificationRepositoryPort.add(notification(1L, "n1", NOTICE));
+    notificationRepositoryPort.add(notification(1L, "n3", OFFICIAL_NOTICE));
+
+    assertThatThrownBy(
+            () -> appNotificationService.markAllAsRead(1L, List.of(NOTICE, OFFICIAL_NOTICE)))
+        .isInstanceOf(NotificationException.class)
+        .extracting("error")
+        .isEqualTo(BULK_READ_NOT_ALLOWED_CATEGORY);
+    assertThat(unreadIdsOf(1L)).containsExactly("n1", "n3");
+  }
+
+  @Test
+  @DisplayName("공식 공지도 단건 읽음 처리는 할 수 있다")
+  void marksOfficialNoticeAsReadOneByOne() {
+    notificationRepositoryPort.add(notification(1L, "n3", OFFICIAL_NOTICE));
+
+    appNotificationService.markAsRead(1L, "n3");
+
     assertThat(appNotificationService.isAllRead(1L)).isTrue();
+  }
+
+  @Test
+  @DisplayName("확인하지 않은 공식 공지가 있으면 모두 읽은 상태가 아니다")
+  void unreadOfficialNoticeKeepsRedDot() {
+    notificationRepositoryPort.add(notification(1L, "n1", NOTICE));
+    notificationRepositoryPort.add(notification(1L, "n3", OFFICIAL_NOTICE));
+
+    appNotificationService.markAllAsRead(1L, null);
+
+    assertThat(appNotificationService.isAllRead(1L)).isFalse();
   }
 
   @Test
@@ -162,6 +246,13 @@ class AppNotificationServiceTest {
         .isInstanceOf(NotificationException.class)
         .extracting("error")
         .isEqualTo(NOT_FOUND_NOTIFICATION);
+  }
+
+  private List<String> unreadIdsOf(Long userId) {
+    return notificationRepositoryPort.findAll().stream()
+        .filter(n -> n.userId().equals(userId) && !n.isRead())
+        .map(Notification::notificationId)
+        .toList();
   }
 
   private RegisterNotificationCommand command(

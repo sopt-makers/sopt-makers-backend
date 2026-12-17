@@ -3,12 +3,15 @@ package org.sopt.makers.api.controller.app.notification;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.sopt.makers.domain.app.notification.NotificationCategory.NEWS;
+import static org.sopt.makers.domain.app.notification.NotificationCategory.NOTICE;
 import static org.sopt.makers.domain.app.notification.NotificationCategory.OFFICIAL_NOTICE;
+import static org.sopt.makers.domain.app.notification.exception.NotificationFailure.BULK_READ_NOT_ALLOWED_CATEGORY;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -16,12 +19,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.sopt.makers.api.controller.app.AppChannelMockMvc;
 import org.sopt.makers.domain.app.notification.Notification;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
 import org.sopt.makers.domain.app.notification.NotificationType;
+import org.sopt.makers.domain.app.notification.exception.NotificationException;
 import org.sopt.makers.domain.app.notification.service.AppNotificationService;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
@@ -157,6 +162,14 @@ class AppNotificationControllerTest {
   }
 
   @Test
+  void 단건_읽음_처리는_category를_보지_않는다() throws Exception {
+    mockMvc
+        .perform(patch("/api/v2/notification/read/abc-1").param("category", "ABC"))
+        .andExpect(status().isOk());
+    verify(appNotificationService).markAsRead(USER_ID, "abc-1");
+  }
+
+  @Test
   void read_경로로_전체_읽음_처리() throws Exception {
     mockMvc
         .perform(patch("/api/v2/notification/read"))
@@ -166,10 +179,69 @@ class AppNotificationControllerTest {
   }
 
   @Test
+  void 전체_읽음_처리에_category를_반복해서_보낼_수_있다() throws Exception {
+    mockMvc
+        .perform(patch("/api/v2/notification/read").param("category", "NOTICE", "NEWS"))
+        .andExpect(status().isOk());
+    verify(appNotificationService).markAllAsRead(USER_ID, List.of(NOTICE, NEWS));
+  }
+
+  @Test
+  void 전체_읽음_처리에_category를_쉼표로_이어_보낼_수_있다() throws Exception {
+    mockMvc
+        .perform(patch("/api/v2/notification/read").param("category", "NOTICE,NEWS"))
+        .andExpect(status().isOk());
+    verify(appNotificationService).markAllAsRead(USER_ID, List.of(NOTICE, NEWS));
+  }
+
+  @Test
+  void 전체_읽음_처리에_빈_category를_보내면_생략과_같다() throws Exception {
+    mockMvc
+        .perform(patch("/api/v2/notification/read").param("category", ""))
+        .andExpect(status().isOk());
+    verify(appNotificationService).markAllAsRead(USER_ID, List.of());
+  }
+
+  @Test
+  void 전체_읽음_처리에_빈_category가_섞여도_받는다() throws Exception {
+    mockMvc
+        .perform(patch("/api/v2/notification/read").param("category", "NEWS", ""))
+        .andExpect(status().isOk());
+    verify(appNotificationService).markAllAsRead(USER_ID, Arrays.asList(NEWS, null));
+  }
+
+  @Test
+  void 전체_읽음_처리에_공식_공지가_있으면_400() throws Exception {
+    doThrow(new NotificationException(BULK_READ_NOT_ALLOWED_CATEGORY))
+        .when(appNotificationService)
+        .markAllAsRead(USER_ID, List.of(NOTICE, OFFICIAL_NOTICE));
+
+    mockMvc
+        .perform(patch("/api/v2/notification/read").param("category", "NOTICE,OFFICIAL_NOTICE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            content()
+                .json(
+                    """
+                    {"success": false, "message": "일괄 읽음 처리할 수 없는 알림 카테고리입니다.", "data": null}
+                    """,
+                    JsonCompareMode.STRICT));
+  }
+
+  @Test
+  void 전체_읽음_처리에_없는_category를_보내면_400() throws Exception {
+    mockMvc
+        .perform(patch("/api/v2/notification/read").param("category", "ABC"))
+        .andExpect(status().isBadRequest());
+    verify(appNotificationService, never()).markAllAsRead(anyLong(), any());
+  }
+
+  @Test
   void read_없는_경로는_받지_않는다() throws Exception {
     mockMvc.perform(patch("/api/v2/notification/abc-2")).andExpect(status().isNotFound());
     mockMvc.perform(patch("/api/v2/notification")).andExpect(status().isNotFound());
     verify(appNotificationService, never()).markAsRead(anyLong(), any());
+    verify(appNotificationService, never()).markAllAsRead(anyLong(), any());
   }
 
   private Notification notification(
