@@ -12,11 +12,11 @@ import org.springframework.http.ResponseEntity;
 public interface SlackEmojiApi {
 
   @Operation(summary = "Slack 이모지 이벤트 생성")
-  ResponseEntity<BaseResponse<?>> addEmoji(AddSlackEmojiRequest request);
+  ResponseEntity<BaseResponse<Void>> addEmoji(AddSlackEmojiRequest request);
 
   @Operation(summary = "Slack 이모지 이벤트 수정")
-  ResponseEntity<BaseResponse<?>> updateEmoji(UpdateSlackEmojiRequest request);
+  ResponseEntity<BaseResponse<Void>> updateEmoji(UpdateSlackEmojiRequest request);
 
   @Operation(summary = "Slack 이모지 이벤트 삭제")
-  ResponseEntity<BaseResponse<?>> deleteEmoji(DeleteSlackEmojiRequest request);
+  ResponseEntity<BaseResponse<Void>> deleteEmoji(DeleteSlackEmojiRequest request);
 }

@@ -14,6 +14,7 @@ import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.crew.advertisement.exception.AdvertisementException;
 import org.sopt.makers.domain.crew.advertisement.port.AdvertisementImageStoragePort;
 import org.sopt.makers.domain.crew.advertisement.service.AdvertisementService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -34,10 +36,11 @@ public class AdminCrewAdvertisementController implements AdminCrewAdvertisementA
 
   @Override
   @PatchMapping("/meeting-top/{advertisementId}")
-  public ResponseEntity<BaseResponse<?>> updateMeetingTopAdvertisement(
-      @PathVariable Integer advertisementId,
-      @RequestBody MeetingTopAdvertisementUpdateRequest request) {
-    return ResponseFactory.success(
+  public ResponseEntity<BaseResponse<MeetingTopAdvertisementUpdateResponse>>
+      updateMeetingTopAdvertisement(
+          @PathVariable Integer advertisementId,
+          @RequestBody MeetingTopAdvertisementUpdateRequest request) {
+    return ResponseFactory.typedSuccess(
         UPDATE_MEETING_TOP_ADVERTISEMENT,
         MeetingTopAdvertisementUpdateResponse.from(
             advertisementService.updateMeetingTopAdvertisement(
@@ -46,8 +49,9 @@ public class AdminCrewAdvertisementController implements AdminCrewAdvertisementA
 
   @Override
   @PostMapping(value = "/meeting-top/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  public ResponseEntity<BaseResponse<?>> uploadMeetingTopAdvertisementImage(
-      @RequestPart("file") MultipartFile file) {
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<AdvertisementImageUploadResponse>>
+      uploadMeetingTopAdvertisementImage(@RequestPart("file") MultipartFile file) {
     try {
       String publicUrl =
           advertisementService.uploadMeetingTopImage(
@@ -56,7 +60,7 @@ public class AdminCrewAdvertisementController implements AdminCrewAdvertisementA
                   file.getContentType(),
                   file.getSize(),
                   file.getInputStream()));
-      return ResponseFactory.success(
+      return ResponseFactory.typedSuccess(
           UPLOAD_MEETING_TOP_ADVERTISEMENT_IMAGE, new AdvertisementImageUploadResponse(publicUrl));
     } catch (IOException exception) {
       throw new AdvertisementException(INVALID_ADVERTISEMENT_IMAGE);

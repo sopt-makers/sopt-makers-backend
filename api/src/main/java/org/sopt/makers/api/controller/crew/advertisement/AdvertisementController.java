@@ -27,22 +27,22 @@ public class AdvertisementController implements AdvertisementApi {
 
   @Override
   @GetMapping
-  public ResponseEntity<BaseResponse<?>> getAdvertisements(
+  public ResponseEntity<BaseResponse<AdvertisementsResponse>> getAdvertisements(
       @RequestParam AdvertisementCategory category) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_ADVERTISEMENTS,
         AdvertisementsResponse.from(advertisementService.getGeneralAdvertisements(category)));
   }
 
   @Override
   @GetMapping("/meeting/top")
-  public ResponseEntity<BaseResponse<?>> getMeetingTopAdvertisement(
+  public ResponseEntity<BaseResponse<MeetingTopAdvertisementResponse>> getMeetingTopAdvertisement(
       @RequestParam AdvertisementEventType eventType, @CurrentUserId Long userId) {
     MeetingTopAdvertisementResponse response =
         advertisementService
             .getMeetingTopAdvertisement(userId, eventType)
             .map(MeetingTopAdvertisementResponse::from)
             .orElseGet(MeetingTopAdvertisementResponse::notDisplay);
-    return ResponseFactory.success(GET_MEETING_TOP_ADVERTISEMENT, response);
+    return ResponseFactory.typedSuccess(GET_MEETING_TOP_ADVERTISEMENT, response);
   }
 }
