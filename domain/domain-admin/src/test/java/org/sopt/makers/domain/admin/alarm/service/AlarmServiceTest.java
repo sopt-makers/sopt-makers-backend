@@ -8,7 +8,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,13 +36,24 @@ import org.sopt.makers.domain.admin.alarm.service.AlarmService.SendScheduleAlarm
 
 class AlarmServiceTest {
 
+  private static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 1, 10, 0);
+  private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
+  private static final AlarmContent NOTICE_PUSH =
+      AlarmContent.withoutLink("제목", "본문", AlarmCategory.OFFICIAL_NOTICE);
+
   private final AlarmRepositoryPort repository = mock(AlarmRepositoryPort.class);
   private final AlarmTargetResolver resolver = mock(AlarmTargetResolver.class);
   private final AlarmInstantSenderPort instantSender = mock(AlarmInstantSenderPort.class);
   private final AlarmScheduleSenderPort scheduleSender = mock(AlarmScheduleSenderPort.class);
   private final AlarmScheduleDeleterPort scheduleDeleter = mock(AlarmScheduleDeleterPort.class);
   private final AlarmService service =
-      new AlarmService(repository, resolver, instantSender, scheduleSender, scheduleDeleter);
+      new AlarmService(
+          repository,
+          resolver,
+          instantSender,
+          scheduleSender,
+          scheduleDeleter,
+          Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE));
 
   @Test
   @DisplayName("일반 알림 API로는 공식 공지 카테고리를 보낼 수 없다")
@@ -144,22 +157,6 @@ class AlarmServiceTest {
     verifyNoInteractions(scheduleDeleter);
   }
 
-  private static final AlarmContent NOTICE_PUSH =
-      AlarmContent.withoutLink("제목", "본문", AlarmCategory.OFFICIAL_NOTICE);
-
-  private static Alarm passedReservation(Long noticeId) {
-    return new Alarm(
-        3L,
-        AlarmStatus.SCHEDULED,
-        AlarmType.RESERVED,
-        AlarmTarget.all(37),
-        NOTICE_PUSH,
-        LocalDateTime.now().minusMinutes(1),
-        null,
-        null,
-        noticeId);
-  }
-
   @Test
   @DisplayName("예약 시각이 지난 예약 발송의 실패 콜백을 받으면 FAILED로 저장한다")
   void marksFailed() {
@@ -189,7 +186,7 @@ class AlarmServiceTest {
   void rejectsFailureAfterReminder() {
     when(repository.findByIdForUpdate(3L)).thenReturn(Optional.of(passedReservation(7L)));
     when(repository.findReminderSummaries(List.of(7L)))
-        .thenReturn(Map.of(7L, new NoticeReminderSummary(1, LocalDateTime.now())));
+        .thenReturn(Map.of(7L, new NoticeReminderSummary(1, NOW)));
 
     assertThatThrownBy(() -> service.markFailed(3L))
         .isInstanceOf(AlarmException.class)
@@ -202,7 +199,7 @@ class AlarmServiceTest {
   @DisplayName("성공 콜백을 받은 예약은 실패로 바꾸지 않는다")
   void rejectsFailureAfterSuccess() {
     when(repository.findByIdForUpdate(3L))
-        .thenReturn(Optional.of(passedReservation(7L).complete(LocalDateTime.now())));
+        .thenReturn(Optional.of(passedReservation(7L).complete(NOW)));
 
     assertThatThrownBy(() -> service.markFailed(3L))
         .isInstanceOf(AlarmException.class)
@@ -220,5 +217,18 @@ class AlarmServiceTest {
         .isInstanceOf(AlarmException.class)
         .extracting("error")
         .isEqualTo(AlarmFailure.NOT_FOUND_ALARM);
+  }
+
+  private static Alarm passedReservation(Long noticeId) {
+    return new Alarm(
+        3L,
+        AlarmStatus.SCHEDULED,
+        AlarmType.RESERVED,
+        AlarmTarget.all(37),
+        NOTICE_PUSH,
+        NOW.minusMinutes(1),
+        null,
+        null,
+        noticeId);
   }
 }
