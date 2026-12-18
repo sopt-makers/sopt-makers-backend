@@ -7,6 +7,7 @@ public final class SecurityConstant {
   private SecurityConstant() {}
 
   public static final String ROLES = "roles";
+  public static final String TURNSTILE_HEADER = "X-Turnstile-Token";
   public static final String TOKEN_HEADER = "Bearer ";
   public static final String API_KEY_HEADER = "X-Api-Key";
   public static final String SERVICE_NAME_HEADER = "X-Service-Name";
@@ -21,6 +22,7 @@ public final class SecurityConstant {
     "http://localhost:5173",
     "https://sopt-internal-dev.sopt.org",
     "https://playground.sopt.org",
+    "https://crew-dev.sopt.org",
     "https://sopt.org",
     "https://www.sopt.org",
     "https://www.dev.sopt.org",
