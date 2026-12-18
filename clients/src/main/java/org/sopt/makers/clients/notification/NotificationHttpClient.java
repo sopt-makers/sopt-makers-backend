@@ -3,20 +3,31 @@ package org.sopt.makers.clients.notification;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import org.sopt.makers.clients.alarm.AlarmProperty;
+import org.sopt.makers.clients.config.ClientsConfig;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
+/**
+ * push 알림 서버 호출. 연결·응답 타임아웃이 있는 전용 RestTemplate을 쓴다({@link
+ * ClientsConfig#notificationRestTemplate()}).
+ */
 @Component
-@RequiredArgsConstructor
 public class NotificationHttpClient {
 
   private final RestTemplate restTemplate;
   private final AlarmProperty alarmProperty;
+
+  public NotificationHttpClient(
+      @Qualifier(ClientsConfig.NOTIFICATION_REST_TEMPLATE) RestTemplate restTemplate,
+      AlarmProperty alarmProperty) {
+    this.restTemplate = restTemplate;
+    this.alarmProperty = alarmProperty;
+  }
 
   public void send(String serviceName, String action, Object body) {
     send(serviceName, action, body, null);
