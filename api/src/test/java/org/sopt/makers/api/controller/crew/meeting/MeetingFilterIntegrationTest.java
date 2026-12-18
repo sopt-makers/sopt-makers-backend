@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import okhttp3.OkHttpClient;
 import org.junit.jupiter.api.Test;
 import org.sopt.makers.core.pagination.PageQuery;
+import org.sopt.makers.domain.auth.port.OAuthAuthenticatorPort;
+import org.sopt.makers.domain.auth.port.SmsSenderPort;
+import org.sopt.makers.domain.auth.port.TokenIssuerPort;
 import org.sopt.makers.domain.crew.meeting.*;
 import org.sopt.makers.domain.crew.meeting.port.MeetingRepositoryPort;
 import org.sopt.makers.domain.crew.meeting.tag.MeetingKeywordType;
@@ -14,11 +18,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @Transactional
 class MeetingFilterIntegrationTest {
+  @MockitoBean OAuthAuthenticatorPort oAuthAuthenticatorPort;
+  @MockitoBean TokenIssuerPort tokenIssuerPort;
+  @MockitoBean SmsSenderPort smsSenderPort;
+  @MockitoBean OkHttpClient gabiaOkHttpClient;
+
   @Autowired JdbcTemplate jdbc;
   @Autowired MeetingRepositoryPort meetings;
 
