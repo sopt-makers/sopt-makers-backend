@@ -1,5 +1,6 @@
 package org.sopt.makers.api.controller.crew.meeting;
 
+import static org.sopt.makers.api.common.security.SecurityConstant.TURNSTILE_HEADER;
 import static org.sopt.makers.api.controller.crew.meeting.MeetingSuccessCode.APPLY_MEETING;
 import static org.sopt.makers.api.controller.crew.meeting.MeetingSuccessCode.CANCEL_APPLY_MEETING;
 import static org.sopt.makers.api.controller.crew.meeting.MeetingSuccessCode.CREATE_MEETING;
@@ -34,6 +35,7 @@ import org.sopt.makers.api.controller.crew.meeting.dto.UpdateMeetingRequest;
 import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.crew.meeting.MeetingApply;
 import org.sopt.makers.domain.crew.meeting.facade.MeetingFacade;
+import org.sopt.makers.domain.crew.meeting.service.MeetingApplyGuard;
 import org.sopt.makers.domain.crew.meeting.service.MeetingService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +47,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -56,6 +59,7 @@ public class MeetingController implements MeetingApi {
 
   private final MeetingService meetingService;
   private final MeetingFacade meetingFacade;
+  private final MeetingApplyGuard guard;
 
   @Override
   @PostMapping
@@ -91,7 +95,10 @@ public class MeetingController implements MeetingApi {
   @PostMapping("/apply")
   @ResponseStatus(HttpStatus.CREATED)
   public ResponseEntity<BaseResponse<ApplyMeetingResponse>> applyGeneralMeeting(
-      @Valid @RequestBody ApplyMeetingRequest request, @CurrentUserId Long userId) {
+      @Valid @RequestBody ApplyMeetingRequest request,
+      @RequestHeader(value = TURNSTILE_HEADER, required = false) String token,
+      @CurrentUserId Long userId) {
+    guard.validate(token);
     MeetingApply apply = meetingService.applyGeneralMeeting(request.toCommand(), userId);
     return ResponseFactory.typedSuccess(APPLY_MEETING, ApplyMeetingResponse.from(apply));
   }
@@ -100,7 +107,10 @@ public class MeetingController implements MeetingApi {
   @PostMapping("/event/apply")
   @ResponseStatus(HttpStatus.CREATED)
   public ResponseEntity<BaseResponse<ApplyMeetingResponse>> applyEventMeeting(
-      @Valid @RequestBody ApplyMeetingRequest request, @CurrentUserId Long userId) {
+      @Valid @RequestBody ApplyMeetingRequest request,
+      @RequestHeader(value = TURNSTILE_HEADER, required = false) String token,
+      @CurrentUserId Long userId) {
+    guard.validate(token);
     MeetingApply apply = meetingService.applyEventMeeting(request.toCommand(), userId);
     return ResponseFactory.typedSuccess(APPLY_MEETING, ApplyMeetingResponse.from(apply));
   }

@@ -33,6 +33,7 @@ import org.sopt.makers.domain.crew.meeting.MeetingStatus;
 import org.sopt.makers.domain.crew.meeting.MeetingUser;
 import org.sopt.makers.domain.crew.meeting.Member;
 import org.sopt.makers.domain.crew.meeting.facade.MeetingFacade;
+import org.sopt.makers.domain.crew.meeting.service.MeetingApplyGuard;
 import org.sopt.makers.domain.crew.meeting.service.MeetingService;
 import org.sopt.makers.domain.crew.meeting.tag.service.MeetingTagService;
 import org.sopt.makers.domain.user.Activity;
@@ -46,8 +47,9 @@ class MeetingResponseContractTest {
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 8, 1, 12, 0);
   private final MeetingService service = mock(MeetingService.class);
   private final MeetingFacade facade = mock(MeetingFacade.class);
+  private final MeetingApplyGuard guard = mock(MeetingApplyGuard.class);
   private final MockMvc mockMvc =
-      CrewChannelMockMvc.of(new MeetingController(service, facade), USER_ID);
+      CrewChannelMockMvc.of(new MeetingController(service, facade, guard), USER_ID);
 
   @ParameterizedTest
   @ValueSource(booleans = {true, false})

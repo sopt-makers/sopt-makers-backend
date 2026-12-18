@@ -37,11 +37,17 @@ public interface MeetingApi {
 
   @Operation(summary = "일반 모임 신청")
   ResponseEntity<BaseResponse<ApplyMeetingResponse>> applyGeneralMeeting(
-      ApplyMeetingRequest request, @Parameter(hidden = true) Long userId);
+      ApplyMeetingRequest request,
+      @Parameter(description = "Cloudflare Turnstile 토큰 (action=apply)", required = true)
+          String token,
+      @Parameter(hidden = true) Long userId);
 
   @Operation(summary = "행사 모임 신청")
   ResponseEntity<BaseResponse<ApplyMeetingResponse>> applyEventMeeting(
-      ApplyMeetingRequest request, @Parameter(hidden = true) Long userId);
+      ApplyMeetingRequest request,
+      @Parameter(description = "Cloudflare Turnstile 토큰 (action=apply)", required = true)
+          String token,
+      @Parameter(hidden = true) Long userId);
 
   @Operation(summary = "모임 신청 취소")
   ResponseEntity<BaseResponse<Void>> cancelApply(

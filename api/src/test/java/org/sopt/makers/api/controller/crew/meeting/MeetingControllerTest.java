@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +19,8 @@ import org.sopt.makers.core.pagination.PageResult;
 import org.sopt.makers.domain.crew.meeting.MeetingCategory;
 import org.sopt.makers.domain.crew.meeting.MeetingStatus;
 import org.sopt.makers.domain.crew.meeting.facade.MeetingFacade;
+import org.sopt.makers.domain.crew.meeting.port.MeetingTurnstilePort;
+import org.sopt.makers.domain.crew.meeting.service.MeetingApplyGuard;
 import org.sopt.makers.domain.crew.meeting.service.MeetingService;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -26,8 +30,9 @@ class MeetingControllerTest {
 
   private final MeetingService meetingService = mock(MeetingService.class);
   private final MeetingFacade meetingFacade = mock(MeetingFacade.class);
+  private final MeetingApplyGuard guard = mock(MeetingApplyGuard.class);
   private final MockMvc mockMvc =
-      CrewChannelMockMvc.of(new MeetingController(meetingService, meetingFacade), USER_ID);
+      CrewChannelMockMvc.of(new MeetingController(meetingService, meetingFacade, guard), USER_ID);
 
   @Test
   void 모임_목록은_검색어_카테고리_상태를_전달한다() throws Exception {
@@ -96,5 +101,26 @@ class MeetingControllerTest {
 
   private PageResult<MeetingFacade.JoinedMeetingResult> emptyJoinedPage() {
     return new PageResult<>(List.of(), 0, 0, 1, 10, false, false);
+  }
+
+  @Test
+  void 일반과_행사_신청은_토큰_검증_실패시_저장하지_않는다() throws Exception {
+    var port = mock(MeetingTurnstilePort.class);
+    var mvc =
+        CrewChannelMockMvc.of(
+            new MeetingController(meetingService, meetingFacade, new MeetingApplyGuard(port)),
+            USER_ID);
+    for (String path : List.of("/meeting/v2/apply", "/meeting/v2/event/apply")) {
+      mvc.perform(post(path).contentType("application/json").content("{\"meetingId\":1}"))
+          .andExpect(status().isForbidden());
+      mvc.perform(
+              post(path)
+                  .header("X-Turnstile-Token", "bad")
+                  .contentType("application/json")
+                  .content("{\"meetingId\":1}"))
+          .andExpect(status().isForbidden());
+    }
+    verify(port, org.mockito.Mockito.times(2)).verifyApply("bad");
+    verifyNoInteractions(meetingService);
   }
 }

@@ -56,3 +56,24 @@ sopt:
       enabled: ${PLAYGROUND_POST_REFRESH_SCHEDULER_ENABLED:false}
   app:
     available: ${APP_IS_AVAILABLE:true}
+
+turnstile:
+  secret: ${TURNSTILE_SECRET_KEY:}
+  hostnames: ${TURNSTILE_HOSTNAMES:playground.sopt.org}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+turnstile:
+  secret: ${TURNSTILE_SECRET_KEY:${DEV_TURNSTILE_SECRET_KEY:}}
+  hostnames: ${TURNSTILE_HOSTNAMES:crew-dev.sopt.org,sopt-internal-dev.sopt.org,playground.sopt.org}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+turnstile:
+  secret: ${TURNSTILE_SECRET_KEY:${PROD_TURNSTILE_SECRET_KEY:}}
