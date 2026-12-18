@@ -1538,3 +1538,63 @@ CREATE TABLE dining_deletion_history
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX dining_deletion_history_meeting_index ON dining_deletion_history (meeting_id);
+
+-- 솝모담 (#150). 애플리케이션이 uk_sopmodam_* 제약 이름으로 중복 투표·답변을 판별하므로 이름을 바꾸지 않는다.
+CREATE TABLE sopmodam_round
+(
+    id                   BIGINT       NOT NULL GENERATED ALWAYS AS IDENTITY,
+    generation           INTEGER      NOT NULL,
+    event_name           VARCHAR(255) NOT NULL,
+    vote_start_at        TIMESTAMP    NOT NULL,
+    vote_end_at          TIMESTAMP    NOT NULL,
+    selected_question_id BIGINT,
+    answer_end_at        TIMESTAMP    NOT NULL,
+    created_at           TIMESTAMP    NOT NULL,
+    updated_at           TIMESTAMP    NOT NULL,
+    PRIMARY KEY (id)
+);
+CREATE INDEX idx_sopmodam_round_vote_start_at ON sopmodam_round (vote_start_at);
+
+CREATE TABLE sopmodam_question
+(
+    id          BIGINT       NOT NULL GENERATED ALWAYS AS IDENTITY,
+    round_id    BIGINT       NOT NULL,
+    content     VARCHAR(255) NOT NULL,
+    is_selected BOOLEAN      NOT NULL DEFAULT FALSE,
+    vote_count  INTEGER      NOT NULL DEFAULT 0,
+    created_at  TIMESTAMP    NOT NULL,
+    updated_at  TIMESTAMP    NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_sopmodam_question_round FOREIGN KEY (round_id) REFERENCES sopmodam_round (id)
+);
+CREATE INDEX idx_sopmodam_question_round_id ON sopmodam_question (round_id);
+
+-- 회차당 1인 1표를 유니크 제약으로 보장하기 위해 round_id 를 함께 저장한다.
+CREATE TABLE sopmodam_question_vote
+(
+    id          BIGINT    NOT NULL GENERATED ALWAYS AS IDENTITY,
+    round_id    BIGINT    NOT NULL,
+    question_id BIGINT    NOT NULL,
+    member_id   BIGINT    NOT NULL,
+    created_at  TIMESTAMP NOT NULL,
+    updated_at  TIMESTAMP NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_sopmodam_question_vote_round FOREIGN KEY (round_id) REFERENCES sopmodam_round (id),
+    CONSTRAINT fk_sopmodam_question_vote_question FOREIGN KEY (question_id) REFERENCES sopmodam_question (id),
+    CONSTRAINT fk_sopmodam_question_vote_member FOREIGN KEY (member_id) REFERENCES users (id),
+    CONSTRAINT uk_sopmodam_question_vote_round_member UNIQUE (round_id, member_id)
+);
+
+CREATE TABLE sopmodam_answer
+(
+    id          BIGINT       NOT NULL GENERATED ALWAYS AS IDENTITY,
+    question_id BIGINT       NOT NULL,
+    member_id   BIGINT       NOT NULL,
+    content     VARCHAR(500) NOT NULL,
+    created_at  TIMESTAMP    NOT NULL,
+    updated_at  TIMESTAMP    NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_sopmodam_answer_question FOREIGN KEY (question_id) REFERENCES sopmodam_question (id),
+    CONSTRAINT fk_sopmodam_answer_member FOREIGN KEY (member_id) REFERENCES users (id),
+    CONSTRAINT uk_sopmodam_answer_question_member UNIQUE (question_id, member_id)
+);
