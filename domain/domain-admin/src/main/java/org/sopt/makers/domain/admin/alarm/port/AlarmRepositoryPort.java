@@ -14,6 +14,9 @@ public interface AlarmRepositoryPort {
 
   Optional<Alarm> findById(long id);
 
+  /** 알림을 쓰기 잠금으로 읽는다. 공지의 첫 발송이면 같은 공지의 수정·삭제·리마인드와 차례로 처리된다. */
+  Optional<Alarm> findByIdForUpdate(long id);
+
   /** 공지의 첫 발송. 리마인드 발송은 보지 않는다(첫 발송은 공지당 하나다). */
   Optional<Alarm> findFirstSendByNoticeId(long noticeId);
 

@@ -55,6 +55,33 @@ class AlarmTest {
   }
 
   @Test
+  @DisplayName("실패 콜백은 예약 시각이 지났고 성공 콜백을 받지 않은 예약 첫 발송만 받는다")
+  void receivesFailureCallbackOnlyForPassedReservation() {
+    Alarm passed = Alarm.scheduled(AlarmTarget.all(36), CONTENT, NOW).withNoticeId(7L);
+
+    assertThat(passed.canReceiveFailureCallback(NOW)).isTrue();
+    assertThat(passed.fail().canReceiveFailureCallback(NOW)).isTrue(); // 콜백 재시도
+    assertThat(passed.canReceiveFailureCallback(NOW.minusMinutes(1))).isFalse(); // 발송 전
+    assertThat(passed.complete(NOW).canReceiveFailureCallback(NOW)).isFalse(); // 성공 콜백 받음
+    assertThat(
+            Alarm.instant(AlarmTarget.all(36), CONTENT).canReceiveFailureCallback(NOW.plusDays(1)))
+        .isFalse();
+    assertThat(Alarm.noticeReminder(passed, CONTENT, NOW).canReceiveFailureCallback(NOW)).isFalse();
+  }
+
+  @Test
+  @DisplayName("실패로 바꾸면 상태만 FAILED가 되고 나머지는 그대로다")
+  void failKeepsOtherFields() {
+    Alarm passed = Alarm.scheduled(AlarmTarget.all(36), CONTENT, NOW).withNoticeId(7L);
+
+    Alarm failed = passed.fail();
+
+    assertThat(failed.status()).isEqualTo(AlarmStatus.FAILED);
+    assertThat(failed).usingRecursiveComparison().ignoringFields("status").isEqualTo(passed);
+    assertThat(failed.isSent(NOW)).isFalse();
+  }
+
+  @Test
   @DisplayName("전체 발송은 누구나 받은 것으로 보고, 그 외에는 대상 목록으로 확인한다")
   void includesUser() {
     assertThat(AlarmTarget.all(36).includes(99L)).isTrue();

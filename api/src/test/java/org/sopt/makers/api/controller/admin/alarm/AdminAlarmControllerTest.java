@@ -12,6 +12,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.sopt.makers.api.common.exception.GlobalExceptionHandler;
 import org.sopt.makers.domain.admin.alarm.*;
+import org.sopt.makers.domain.admin.alarm.exception.AlarmException;
+import org.sopt.makers.domain.admin.alarm.exception.AlarmFailure;
 import org.sopt.makers.domain.admin.alarm.service.AlarmService;
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.MediaType;
@@ -168,6 +170,25 @@ class AdminAlarmControllerTest {
                 .content("{\"sendAt\":\"2026-11-15 14:00\"}"))
         .andExpect(status().isNoContent());
     verify(service).updateAlarmStatus(1L, "2026-11-15 14:00");
+  }
+
+  @Test
+  @DisplayName("예약 발송 실패 콜백은 본문 없이 받아 알림을 실패로 기록한다")
+  void marksAlarmFailed() throws Exception {
+    mvc.perform(patch(BASE + "/1/failure")).andExpect(status().isNoContent());
+    verify(service).markFailed(1L);
+  }
+
+  @Test
+  @DisplayName("실패 콜백을 받을 수 없는 알림이면 400을 반환한다")
+  void rejectsInvalidFailureCallback() throws Exception {
+    doThrow(new AlarmException(AlarmFailure.INVALID_ALARM_FAILURE_CALLBACK))
+        .when(service)
+        .markFailed(1L);
+    mvc.perform(patch(BASE + "/1/failure"))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            jsonPath("$.message").value(AlarmFailure.INVALID_ALARM_FAILURE_CALLBACK.getMessage()));
   }
 
   @Test

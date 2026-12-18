@@ -13,7 +13,14 @@ public final class SecurityConstant {
   public static final String ROLE_PREFIX = "ROLE_";
   public static final String INTERNAL_SERVICE = "INTERNAL_SERVICE";
   public static final String ADMIN = "ADMIN";
-  public static final String ALARM_STATUS_UPDATE_PATH = "/api/v1/alarms/*";
+
+  /**
+   * push가 예약 발송 결과를 알리는 PATCH 콜백(성공 {@code /{alarmId}}, 실패 {@code /{alarmId}/failure}). push는 토큰 없이
+   * 부르므로 JWT 없이 연다. 레거시 operation도 인증 없이 열려 있다.
+   */
+  public static final List<String> ALARM_CALLBACK_PATHS =
+      List.of("/api/v1/alarms/*", "/api/v1/alarms/*/failure");
+
   public static final String PATTERN_ALL = "/**";
 
   public static final String[] CORS_ALLOWED_ORIGINS = {
