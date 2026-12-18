@@ -35,9 +35,10 @@ public class ClientsConfig {
   private static final Duration NOTIFICATION_CONNECT_TIMEOUT = Duration.ofSeconds(5);
 
   /**
-   * push 알림 서버 응답 제한. API Gateway가 29초에서 끊으므로(push 즉시 발송 실행 시간은 2026-11 실측 최대 28.5초) 그보다 길게 둔다. 더
-   * 짧으면 아직 보내고 있는 발송을 실패로 보고 롤백해, 다시 보낼 때 같은 푸시가 두 번 나간다. 타임아웃이 없으면 push가 응답하지 않을 때 요청과 트랜잭션(공지
-   * 리마인드·수정의 행 잠금 포함)이 끝없이 기다린다.
+   * push 알림 서버 응답 제한. 정상 응답은 API Gateway가 29초 안에 돌려주므로(push 즉시 발송 실행 시간은 2026-11 실측 최대 28.5초) 그보다
+   * 길게 둔다. 이 값이 끊는 것은 게이트웨이 응답조차 오지 않는 네트워크 단절뿐이다. 실행이 29초를 넘기면 API Gateway가 504를 주고 Lambda는 계속 돌아
+   * 발송을 끝낼 수 있는데, 이 "보냈는데 실패로 보임"은 이 값으로 막을 수 없다. 타임아웃이 없으면 push가 응답하지 않을 때 요청과 트랜잭션이 끝없이 기다린다(공지
+   * 리마인드는 첫 발송 행을, 플그 댓글 작성은 게시글 행을 잠근 채 push를 부른다).
    */
   private static final Duration NOTIFICATION_READ_TIMEOUT = Duration.ofSeconds(35);
 
