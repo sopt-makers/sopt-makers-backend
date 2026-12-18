@@ -61,8 +61,12 @@ public interface MeetingApi {
   ResponseEntity<BaseResponse<MeetingDetailResponse>> getMeeting(
       Long meetingId, @Parameter(hidden = true) Long userId);
 
-  @Operation(summary = "모임 목록 조회")
-  ResponseEntity<BaseResponse<MeetingSummaryPageResponse>> getMeetings(GetMeetingsRequest request);
+  @Operation(
+      summary = "모임 목록 조회",
+      description =
+          "카테고리·상태·키워드·파트는 같은 조건 내 OR, 조건 간 AND로 적용합니다. isOnlyActiveGeneration=true는 현재 기수 전용 모임만 조회합니다.")
+  ResponseEntity<BaseResponse<MeetingSummaryPageResponse>> getMeetings(
+      @org.springdoc.core.annotations.ParameterObject GetMeetingsRequest request);
 
   @Operation(summary = "내가 만든 모임 목록 조회")
   ResponseEntity<BaseResponse<MeetingSummaryPageResponse>> getMyMeetings(

@@ -38,10 +38,12 @@ import org.sopt.makers.domain.crew.meeting.Member;
 import org.sopt.makers.domain.crew.meeting.MemberRole;
 import org.sopt.makers.domain.crew.meeting.Members;
 import org.sopt.makers.domain.crew.meeting.exception.MeetingException;
+import org.sopt.makers.domain.crew.meeting.port.MeetingActiveGenerationPort;
 import org.sopt.makers.domain.crew.meeting.port.MeetingApplyRepositoryPort;
 import org.sopt.makers.domain.crew.meeting.port.MeetingRepositoryPort;
 import org.sopt.makers.domain.crew.meeting.port.MeetingUserPort;
 import org.sopt.makers.domain.crew.meeting.port.MemberRepositoryPort;
+import org.sopt.makers.domain.crew.meeting.tag.MeetingKeywordType;
 import org.sopt.makers.domain.user.Activity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,7 @@ public class MeetingService {
   private final MemberRepositoryPort memberRepositoryPort;
   private final MeetingUserPort meetingUserPort;
   private final Clock clock;
+  private final MeetingActiveGenerationPort activeGenerationPort;
 
   @Transactional
   public Meeting createMeeting(CreateMeetingCommand command, Long userId) {
@@ -296,7 +299,13 @@ public class MeetingService {
     PageResult<Meeting> meetings =
         meetingRepositoryPort.search(
             new MeetingSearchCondition(
-                command.search(), command.category(), command.status(), LocalDateTime.now(clock)),
+                command.search(),
+                command.categories(),
+                command.statuses(),
+                command.keywords(),
+                command.joinableParts(),
+                command.onlyActiveGeneration() ? activeGenerationPort.getActiveGeneration() : null,
+                LocalDateTime.now(clock)),
             new PageQuery(pageNo, limit));
     MeetingApplies applies = getMeetingApplies(meetings.content());
     Members leaders = getMeetingMembers(meetings.content(), MemberRole.LEADER);
@@ -742,7 +751,12 @@ public class MeetingService {
   public record UpdateApplyStatusCommand(Long applyId, MeetingApplyStatus status) {}
 
   public record SearchMeetingsCommand(
-      String search, MeetingCategory category, MeetingStatus status) {}
+      String search,
+      List<MeetingCategory> categories,
+      List<MeetingStatus> statuses,
+      List<MeetingKeywordType> keywords,
+      List<MeetingJoinablePart> joinableParts,
+      boolean onlyActiveGeneration) {}
 
   public record MeetingSummary(
       Meeting meeting,

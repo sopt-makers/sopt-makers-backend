@@ -17,11 +17,13 @@ import org.mockito.ArgumentCaptor;
 import org.sopt.makers.api.controller.crew.CrewChannelMockMvc;
 import org.sopt.makers.core.pagination.PageResult;
 import org.sopt.makers.domain.crew.meeting.MeetingCategory;
+import org.sopt.makers.domain.crew.meeting.MeetingJoinablePart;
 import org.sopt.makers.domain.crew.meeting.MeetingStatus;
 import org.sopt.makers.domain.crew.meeting.facade.MeetingFacade;
 import org.sopt.makers.domain.crew.meeting.port.MeetingTurnstilePort;
 import org.sopt.makers.domain.crew.meeting.service.MeetingApplyGuard;
 import org.sopt.makers.domain.crew.meeting.service.MeetingService;
+import org.sopt.makers.domain.crew.meeting.tag.MeetingKeywordType;
 import org.springframework.test.web.servlet.MockMvc;
 
 class MeetingControllerTest {
@@ -55,8 +57,8 @@ class MeetingControllerTest {
     verify(meetingFacade)
         .searchMeetings(commandCaptor.capture(), any(Integer.class), any(Integer.class));
     assertThat(commandCaptor.getValue().search()).isEqualTo("러닝");
-    assertThat(commandCaptor.getValue().category()).isEqualTo(MeetingCategory.STUDY);
-    assertThat(commandCaptor.getValue().status()).isEqualTo(MeetingStatus.APPLY_ABLE);
+    assertThat(commandCaptor.getValue().categories()).containsExactly(MeetingCategory.STUDY);
+    assertThat(commandCaptor.getValue().statuses()).containsExactly(MeetingStatus.APPLY_ABLE);
   }
 
   @Test
@@ -122,5 +124,34 @@ class MeetingControllerTest {
     }
     verify(port, org.mockito.Mockito.times(2)).verifyApply("bad");
     verifyNoInteractions(meetingService);
+  }
+
+  @Test
+  void 다중조건과_구버전_페이지_파라미터를_전달한다() throws Exception {
+    when(meetingFacade.searchMeetings(any(), any(Integer.class), any(Integer.class)))
+        .thenReturn(emptyPage());
+    mockMvc
+        .perform(
+            get("/meeting/v2")
+                .param("category", "스터디", "행사")
+                .param("status", "0,1")
+                .param("keyword", "취미,학습")
+                .param("joinableParts", "WEB", "SERVER")
+                .param("isOnlyActiveGeneration", "true")
+                .param("page", "2")
+                .param("take", "12")
+                .param("query", "스터디"))
+        .andExpect(status().isOk());
+    verify(meetingFacade)
+        .searchMeetings(
+            new MeetingService.SearchMeetingsCommand(
+                "스터디",
+                List.of(MeetingCategory.STUDY, MeetingCategory.EVENT),
+                List.of(MeetingStatus.BEFORE_START, MeetingStatus.APPLY_ABLE),
+                List.of(MeetingKeywordType.HOBBY, MeetingKeywordType.STUDY),
+                List.of(MeetingJoinablePart.WEB, MeetingJoinablePart.SERVER),
+                true),
+            2,
+            12);
   }
 }
