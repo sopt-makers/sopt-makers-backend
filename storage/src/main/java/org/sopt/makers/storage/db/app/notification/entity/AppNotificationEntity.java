@@ -65,6 +65,9 @@ public class AppNotificationEntity extends BaseEntity {
   @Column(name = "web_link", length = 255)
   private String webLink;
 
+  @Column(name = "notice_id")
+  private Long noticeId;
+
   @Column(name = "is_read", nullable = false)
   private boolean isRead;
 
@@ -77,6 +80,7 @@ public class AppNotificationEntity extends BaseEntity {
     this.category = notification.category();
     this.deepLink = notification.deepLink();
     this.webLink = notification.webLink();
+    this.noticeId = notification.noticeId();
     this.isRead = notification.isRead();
   }
 
@@ -95,6 +99,7 @@ public class AppNotificationEntity extends BaseEntity {
         category,
         deepLink,
         webLink,
+        noticeId,
         isRead,
         getCreatedAt(),
         getUpdatedAt());

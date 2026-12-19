@@ -1,8 +1,10 @@
 package org.sopt.makers.storage.db.app.notification.adapter;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.sopt.makers.domain.app.notification.NoticeRecipientStatus;
 import org.sopt.makers.domain.app.notification.Notification;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
 import org.sopt.makers.domain.app.notification.port.NotificationRepositoryPort;
@@ -44,6 +46,15 @@ public class AppNotificationRepositoryAdapter implements NotificationRepositoryP
   }
 
   @Override
+  public List<NoticeRecipientStatus> findOfficialNoticeRecipientStatuses(Long noticeId) {
+    return appNotificationJpaRepository
+        .findNoticeRecipientReadCounts(noticeId, NotificationCategory.OFFICIAL_NOTICE)
+        .stream()
+        .map(count -> new NoticeRecipientStatus(count.getUserId(), count.getReadCount()))
+        .toList();
+  }
+
+  @Override
   @Transactional
   public void saveAll(List<Notification> notifications) {
     appNotificationJpaRepository.saveAll(
@@ -58,8 +69,8 @@ public class AppNotificationRepositoryAdapter implements NotificationRepositoryP
 
   @Override
   @Transactional
-  public void markAllAsRead(Long userId) {
-    appNotificationJpaRepository.markAllAsRead(userId);
+  public void markAllAsRead(Long userId, Collection<NotificationCategory> categories) {
+    appNotificationJpaRepository.markAllAsRead(userId, categories);
   }
 
   @Override

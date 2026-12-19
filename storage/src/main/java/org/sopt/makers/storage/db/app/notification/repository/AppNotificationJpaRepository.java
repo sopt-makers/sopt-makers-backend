@@ -1,5 +1,6 @@
 package org.sopt.makers.storage.db.app.notification.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.sopt.makers.domain.app.notification.NotificationCategory;
@@ -30,10 +31,28 @@ public interface AppNotificationJpaRepository extends JpaRepository<AppNotificat
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
       "UPDATE AppNotificationEntity n SET n.isRead = true, n.updatedAt = CURRENT_TIMESTAMP"
-          + " WHERE n.userId = :userId AND n.isRead = false")
-  int markAllAsRead(@Param("userId") Long userId);
+          + " WHERE n.userId = :userId AND n.isRead = false AND n.category IN :categories")
+  int markAllAsRead(
+      @Param("userId") Long userId,
+      @Param("categories") Collection<NotificationCategory> categories);
+
+  @Query(
+      "SELECT n.userId AS userId,"
+          + " SUM(CASE WHEN n.isRead = true THEN 1L ELSE 0L END) AS readCount"
+          + " FROM AppNotificationEntity n"
+          + " WHERE n.noticeId = :noticeId AND n.category = :category"
+          + " GROUP BY n.userId")
+  List<NoticeRecipientReadCount> findNoticeRecipientReadCounts(
+      @Param("noticeId") Long noticeId, @Param("category") NotificationCategory category);
 
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("DELETE FROM AppNotificationEntity n WHERE n.userId = :userId")
   void deleteAllByUserId(@Param("userId") Long userId);
+
+  interface NoticeRecipientReadCount {
+
+    Long getUserId();
+
+    long getReadCount();
+  }
 }
