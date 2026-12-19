@@ -22,6 +22,7 @@ import org.sopt.makers.api.controller.crew.dining.dto.response.GetAttendeesRespo
 import org.sopt.makers.api.controller.crew.dining.dto.response.GetDiningDetailResponse;
 import org.sopt.makers.api.controller.crew.dining.dto.response.GetDiningsResponse;
 import org.sopt.makers.api.controller.crew.dining.dto.response.GetPayerRequestsResponse;
+import org.sopt.makers.core.response.BaseResponse;
 import org.springframework.http.ResponseEntity;
 
 @Tag(name = "회식")
@@ -37,7 +38,7 @@ public interface DiningV2Api {
                 "VALIDATION_EXCEPTION, 지난 날짜로 회식을 등록할 수 없습니다., " + "네이버지도 또는 카카오맵 링크만 등록할 수 있습니다.",
             content = @Content),
       })
-  ResponseEntity<CreateDiningResponse> createDining(
+  ResponseEntity<BaseResponse<CreateDiningResponse>> createDining(
       CreateAndUpdateDiningRequest requestBody, @Parameter(hidden = true) Long userId);
 
   @Operation(summary = "회식 수정", description = "회식 정보와 1차 회차 정보를 수정합니다. 개설자만 가능합니다.")
@@ -51,7 +52,7 @@ public interface DiningV2Api {
         @ApiResponse(responseCode = "403", description = "권한이 없습니다.", content = @Content),
         @ApiResponse(responseCode = "404", description = "존재하지 않는 회식입니다.", content = @Content),
       })
-  ResponseEntity<Void> updateDining(
+  ResponseEntity<BaseResponse<Void>> updateDining(
       Long meetingId,
       CreateAndUpdateDiningRequest requestBody,
       @Parameter(hidden = true) Long userId);
@@ -61,7 +62,7 @@ public interface DiningV2Api {
       description = "회식과 모든 회차, 참석 기록을 삭제합니다. 마감된 회차가 있거나 종료된 회식은 삭제할 수 없습니다.")
   @ApiResponses(
       value = {
-        @ApiResponse(responseCode = "204", description = "회식 삭제 성공"),
+        @ApiResponse(responseCode = "200", description = "회식 삭제 성공"),
         @ApiResponse(
             responseCode = "400",
             description = "종료된 회식입니다., 마감된 회차가 있는 회식은 삭제할 수 없습니다.",
@@ -69,7 +70,8 @@ public interface DiningV2Api {
         @ApiResponse(responseCode = "403", description = "권한이 없습니다.", content = @Content),
         @ApiResponse(responseCode = "404", description = "존재하지 않는 회식입니다.", content = @Content),
       })
-  ResponseEntity<Void> deleteDining(Long meetingId, @Parameter(hidden = true) Long userId);
+  ResponseEntity<BaseResponse<Void>> deleteDining(
+      Long meetingId, @Parameter(hidden = true) Long userId);
 
   @Operation(
       summary = "회식 종료",
@@ -81,7 +83,8 @@ public interface DiningV2Api {
         @ApiResponse(responseCode = "403", description = "권한이 없습니다.", content = @Content),
         @ApiResponse(responseCode = "404", description = "존재하지 않는 회식입니다.", content = @Content),
       })
-  ResponseEntity<Void> endDining(Long meetingId, @Parameter(hidden = true) Long userId);
+  ResponseEntity<BaseResponse<Void>> endDining(
+      Long meetingId, @Parameter(hidden = true) Long userId);
 
   @Operation(
       summary = "회차 추가",
@@ -96,7 +99,7 @@ public interface DiningV2Api {
         @ApiResponse(responseCode = "403", description = "권한이 없습니다.", content = @Content),
         @ApiResponse(responseCode = "404", description = "존재하지 않는 회식입니다.", content = @Content),
       })
-  ResponseEntity<CreateRoundResponse> createRound(
+  ResponseEntity<BaseResponse<CreateRoundResponse>> createRound(
       Long meetingId,
       CreateAndUpdateRoundRequest requestBody,
       @Parameter(hidden = true) Long userId);
@@ -115,7 +118,7 @@ public interface DiningV2Api {
             description = "존재하지 않는 회식입니다., 존재하지 않는 회차입니다.",
             content = @Content),
       })
-  ResponseEntity<Void> updateRound(
+  ResponseEntity<BaseResponse<Void>> updateRound(
       Long meetingId,
       Long roundId,
       CreateAndUpdateRoundRequest requestBody,
@@ -126,7 +129,7 @@ public interface DiningV2Api {
       description = "2차 이상 회차와 해당 회차의 참석 기록을 삭제합니다. 1차와 마감된 회차는 삭제할 수 없습니다.")
   @ApiResponses(
       value = {
-        @ApiResponse(responseCode = "204", description = "회차 삭제 성공"),
+        @ApiResponse(responseCode = "200", description = "회차 삭제 성공"),
         @ApiResponse(
             responseCode = "400",
             description = "종료된 회식입니다., 1차는 회식 삭제로만 삭제할 수 있습니다., " + "마감된 회차는 삭제할 수 없습니다.",
@@ -137,7 +140,7 @@ public interface DiningV2Api {
             description = "존재하지 않는 회식입니다., 존재하지 않는 회차입니다.",
             content = @Content),
       })
-  ResponseEntity<Void> deleteRound(
+  ResponseEntity<BaseResponse<Void>> deleteRound(
       Long meetingId, Long roundId, @Parameter(hidden = true) Long userId);
 
   @Operation(summary = "회차 마감", description = "회차를 마감(확정)합니다.")
@@ -151,7 +154,7 @@ public interface DiningV2Api {
             description = "존재하지 않는 회식입니다., 존재하지 않는 회차입니다.",
             content = @Content),
       })
-  ResponseEntity<Void> closeRound(
+  ResponseEntity<BaseResponse<Void>> closeRound(
       Long meetingId, Long roundId, @Parameter(hidden = true) Long userId);
 
   @Operation(summary = "회차 참석 신청", description = "마감 전 회차에 본인의 참석을 등록합니다. 기수와 파트 제한이 없습니다.")
@@ -171,20 +174,20 @@ public interface DiningV2Api {
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<Void> applyAttendance(
+  ResponseEntity<BaseResponse<Void>> applyAttendance(
       Long meetingId, Long roundId, @Parameter(hidden = true) Long userId);
 
   @Operation(summary = "회차 참석 취소", description = "마감 전 회차의 본인 참석 기록을 삭제하고 삭제 이력을 보관합니다.")
   @ApiResponses(
       value = {
-        @ApiResponse(responseCode = "204", description = "참석 취소 성공"),
+        @ApiResponse(responseCode = "200", description = "참석 취소 성공"),
         @ApiResponse(responseCode = "400", description = "이미 마감된 회차입니다.", content = @Content),
         @ApiResponse(
             responseCode = "404",
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<Void> cancelAttendance(
+  ResponseEntity<BaseResponse<Void>> cancelAttendance(
       Long meetingId, Long roundId, @Parameter(hidden = true) Long userId);
 
   @Operation(summary = "회차 참석 현황 조회", description = "현재 참석 인원과 본인의 참석 여부 및 해당 회차 공동 결제자 상태를 조회합니다.")
@@ -196,7 +199,7 @@ public interface DiningV2Api {
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<GetAttendanceResponse> getAttendance(
+  ResponseEntity<BaseResponse<GetAttendanceResponse>> getAttendance(
       Long meetingId, Long roundId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -236,7 +239,7 @@ public interface DiningV2Api {
               type = "string",
               defaultValue = "desc",
               allowableValues = {"desc", "asc"}))
-  ResponseEntity<GetAttendeeManagementResponse> getAttendees(
+  ResponseEntity<BaseResponse<GetAttendeeManagementResponse>> getAttendees(
       Long meetingId,
       Long roundId,
       GetAttendeesRequest queryCommand,
@@ -258,7 +261,7 @@ public interface DiningV2Api {
             content = @Content),
         @ApiResponse(responseCode = "500", description = "CSV 생성 또는 S3 업로드 실패", content = @Content),
       })
-  ResponseEntity<GetAttendeesCsvResponse> getAttendeesCsv(
+  ResponseEntity<BaseResponse<GetAttendeesCsvResponse>> getAttendeesCsv(
       Long meetingId, Long roundId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -281,7 +284,7 @@ public interface DiningV2Api {
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<Void> addAttendee(
+  ResponseEntity<BaseResponse<Void>> addAttendee(
       Long meetingId,
       Long roundId,
       AddAttendeeRequest requestBody,
@@ -292,14 +295,14 @@ public interface DiningV2Api {
       description = "개설자 또는 해당 회차에서 승인된 공동 결제자가 삭제합니다. 개설자 삭제 및 종료 후 삭제도 가능합니다.")
   @ApiResponses(
       value = {
-        @ApiResponse(responseCode = "204", description = "참석자 삭제 성공"),
+        @ApiResponse(responseCode = "200", description = "참석자 삭제 성공"),
         @ApiResponse(responseCode = "403", description = "권한이 없습니다.", content = @Content),
         @ApiResponse(
             responseCode = "404",
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<Void> deleteAttendee(
+  ResponseEntity<BaseResponse<Void>> deleteAttendee(
       Long meetingId, Long roundId, Long attendeeUserId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -315,7 +318,7 @@ public interface DiningV2Api {
             description = "회식 또는 회차를 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<GetAttendeesResponse> getAttendanceAttendees(
+  ResponseEntity<BaseResponse<GetAttendeesResponse>> getAttendanceAttendees(
       Long meetingId, Long roundId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -333,7 +336,7 @@ public interface DiningV2Api {
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<Void> requestPayer(
+  ResponseEntity<BaseResponse<Void>> requestPayer(
       Long meetingId, Long roundId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -345,7 +348,7 @@ public interface DiningV2Api {
         @ApiResponse(responseCode = "403", description = "권한이 없습니다.", content = @Content),
         @ApiResponse(responseCode = "404", description = "존재하지 않는 회식입니다.", content = @Content),
       })
-  ResponseEntity<GetPayerRequestsResponse> getPayerRequests(
+  ResponseEntity<BaseResponse<GetPayerRequestsResponse>> getPayerRequests(
       Long meetingId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -359,7 +362,7 @@ public interface DiningV2Api {
         @ApiResponse(responseCode = "403", description = "권한이 없습니다.", content = @Content),
         @ApiResponse(responseCode = "404", description = "존재하지 않는 회식입니다.", content = @Content),
       })
-  ResponseEntity<GetApprovedPayersResponse> getApprovedPayers(
+  ResponseEntity<BaseResponse<GetApprovedPayersResponse>> getApprovedPayers(
       Long meetingId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -378,7 +381,7 @@ public interface DiningV2Api {
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<Void> approvePayer(
+  ResponseEntity<BaseResponse<Void>> approvePayer(
       Long meetingId, Long roundId, Long requesterUserId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -397,7 +400,7 @@ public interface DiningV2Api {
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<Void> rejectPayer(
+  ResponseEntity<BaseResponse<Void>> rejectPayer(
       Long meetingId, Long roundId, Long requesterUserId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -413,7 +416,7 @@ public interface DiningV2Api {
             description = "회식, 회차 또는 참석 기록을 찾을 수 없습니다.",
             content = @Content),
       })
-  ResponseEntity<Void> revokePayer(
+  ResponseEntity<BaseResponse<Void>> revokePayer(
       Long meetingId, Long roundId, Long requesterUserId, @Parameter(hidden = true) Long userId);
 
   @Operation(
@@ -474,7 +477,7 @@ public interface DiningV2Api {
       description = "회식명 검색어 (최대 30자)",
       example = "서버",
       schema = @Schema(type = "string", maxLength = 30))
-  ResponseEntity<GetDiningsResponse> getDinings(
+  ResponseEntity<BaseResponse<GetDiningsResponse>> getDinings(
       GetDiningsRequest queryCommand, @Parameter(hidden = true) Long userId);
 
   @Operation(summary = "회식 상세 조회", description = "회식 정보와 회차 목록, 조회자의 회차별 참석 상태를 조회합니다.")
@@ -483,6 +486,6 @@ public interface DiningV2Api {
         @ApiResponse(responseCode = "200", description = "회식 상세 조회 성공"),
         @ApiResponse(responseCode = "404", description = "존재하지 않는 회식입니다.", content = @Content),
       })
-  ResponseEntity<GetDiningDetailResponse> getDiningDetail(
+  ResponseEntity<BaseResponse<GetDiningDetailResponse>> getDiningDetail(
       Long meetingId, @Parameter(hidden = true) Long userId);
 }

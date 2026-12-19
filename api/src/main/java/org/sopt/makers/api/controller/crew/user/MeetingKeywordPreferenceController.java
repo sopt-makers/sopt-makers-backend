@@ -26,16 +26,17 @@ public class MeetingKeywordPreferenceController implements MeetingKeywordPrefere
 
   @Override
   @PostMapping
-  public ResponseEntity<BaseResponse<?>> updateMeetingKeywordPreference(
+  public ResponseEntity<BaseResponse<Void>> updateMeetingKeywordPreference(
       @RequestBody UpdateMeetingKeywordPreferenceRequest request, @CurrentUserId Long userId) {
     preferenceService.update(userId, request.toDomain());
-    return ResponseFactory.success(UPDATE_MEETING_KEYWORD_PREFERENCE);
+    return ResponseFactory.typedSuccess(UPDATE_MEETING_KEYWORD_PREFERENCE);
   }
 
   @Override
   @GetMapping
-  public ResponseEntity<BaseResponse<?>> getMeetingKeywordPreference(@CurrentUserId Long userId) {
-    return ResponseFactory.success(
+  public ResponseEntity<BaseResponse<MeetingKeywordPreferenceResponse>> getMeetingKeywordPreference(
+      @CurrentUserId Long userId) {
+    return ResponseFactory.typedSuccess(
         GET_MEETING_KEYWORD_PREFERENCE,
         MeetingKeywordPreferenceResponse.from(preferenceService.getByUserId(userId)));
   }

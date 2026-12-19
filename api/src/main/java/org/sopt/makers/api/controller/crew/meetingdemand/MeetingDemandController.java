@@ -23,6 +23,7 @@ import org.sopt.makers.api.controller.crew.meetingdemand.dto.OpenedMeetingPageRe
 import org.sopt.makers.api.controller.crew.meetingdemand.dto.ToggleMeetingDemandWaitResponse;
 import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.crew.meeting.demand.service.MeetingDemandService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -42,9 +44,9 @@ public class MeetingDemandController implements MeetingDemandApi {
 
   @Override
   @GetMapping
-  public ResponseEntity<BaseResponse<?>> getMeetingDemands(
+  public ResponseEntity<BaseResponse<MeetingDemandPageResponse>> getMeetingDemands(
       @Valid @ModelAttribute GetMeetingDemandsRequest request, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETING_DEMANDS,
         MeetingDemandPageResponse.from(
             meetingDemandService.findMeetingDemands(
@@ -53,9 +55,9 @@ public class MeetingDemandController implements MeetingDemandApi {
 
   @Override
   @GetMapping("/{meetingDemandId}")
-  public ResponseEntity<BaseResponse<?>> getMeetingDemand(
+  public ResponseEntity<BaseResponse<MeetingDemandDetailResponse>> getMeetingDemand(
       @PathVariable Long meetingDemandId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_MEETING_DEMAND,
         MeetingDemandDetailResponse.from(
             meetingDemandService.getMeetingDemand(meetingDemandId, userId)));
@@ -63,9 +65,9 @@ public class MeetingDemandController implements MeetingDemandApi {
 
   @Override
   @GetMapping("/{meetingDemandId}/meetings")
-  public ResponseEntity<BaseResponse<?>> getOpenedMeetings(
+  public ResponseEntity<BaseResponse<OpenedMeetingPageResponse>> getOpenedMeetings(
       @PathVariable Long meetingDemandId, @Valid @ModelAttribute GetOpenedMeetingsRequest request) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_OPENED_MEETINGS,
         OpenedMeetingPageResponse.from(
             meetingDemandService.findOpenedMeetings(
@@ -74,9 +76,10 @@ public class MeetingDemandController implements MeetingDemandApi {
 
   @Override
   @PostMapping
-  public ResponseEntity<BaseResponse<?>> createMeetingDemand(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<CreateMeetingDemandResponse>> createMeetingDemand(
       @Valid @RequestBody CreateMeetingDemandRequest request, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         CREATE_MEETING_DEMAND,
         CreateMeetingDemandResponse.from(
             meetingDemandService.createMeetingDemand(request.toCommand(), userId)));
@@ -84,17 +87,17 @@ public class MeetingDemandController implements MeetingDemandApi {
 
   @Override
   @DeleteMapping("/{meetingDemandId}")
-  public ResponseEntity<BaseResponse<?>> deleteMeetingDemand(
+  public ResponseEntity<BaseResponse<Void>> deleteMeetingDemand(
       @PathVariable Long meetingDemandId, @CurrentUserId Long userId) {
     meetingDemandService.deleteMeetingDemand(meetingDemandId, userId);
-    return ResponseFactory.success(DELETE_MEETING_DEMAND);
+    return ResponseFactory.typedSuccess(DELETE_MEETING_DEMAND);
   }
 
   @Override
   @PostMapping("/{meetingDemandId}/wait")
-  public ResponseEntity<BaseResponse<?>> toggleMeetingDemandWait(
+  public ResponseEntity<BaseResponse<ToggleMeetingDemandWaitResponse>> toggleMeetingDemandWait(
       @PathVariable Long meetingDemandId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         TOGGLE_MEETING_DEMAND_WAIT,
         ToggleMeetingDemandWaitResponse.from(
             meetingDemandService.toggleWait(meetingDemandId, userId)));
@@ -102,9 +105,10 @@ public class MeetingDemandController implements MeetingDemandApi {
 
   @Override
   @PostMapping("/{meetingDemandId}/report")
-  public ResponseEntity<BaseResponse<?>> reportMeetingDemand(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<MeetingDemandReportResponse>> reportMeetingDemand(
       @PathVariable Long meetingDemandId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         REPORT_MEETING_DEMAND,
         MeetingDemandReportResponse.from(
             meetingDemandService.reportMeetingDemand(meetingDemandId, userId)));

@@ -9,6 +9,7 @@ import org.sopt.makers.core.code.SuccessCode;
 @Getter
 @RequiredArgsConstructor(access = PRIVATE)
 public enum PostSuccessCode implements SuccessCode {
+  DELETE_POST(200, "모임 게시글을 삭제했습니다."),
   CREATE_POST(201, "모임 게시글 생성에 성공했습니다."),
   GET_POSTS(200, "모임 게시글 목록 조회에 성공했습니다."),
   GET_POST(200, "모임 게시글 조회에 성공했습니다."),

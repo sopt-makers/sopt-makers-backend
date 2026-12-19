@@ -2,6 +2,8 @@ package org.sopt.makers.api.controller.crew.admin.mumu;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import org.sopt.makers.api.controller.crew.admin.mumu.dto.AdminMumuTextResponse;
 import org.sopt.makers.api.controller.crew.admin.mumu.dto.MumuTextUpsertRequest;
 import org.sopt.makers.core.response.BaseResponse;
 import org.springframework.http.ResponseEntity;
@@ -10,14 +12,15 @@ import org.springframework.http.ResponseEntity;
 public interface AdminMumuTextApi {
 
   @Operation(summary = "무무 텍스트 목록 조회")
-  ResponseEntity<BaseResponse<?>> getMumuTexts();
+  ResponseEntity<BaseResponse<List<AdminMumuTextResponse>>> getMumuTexts();
 
   @Operation(summary = "무무 텍스트 생성")
-  ResponseEntity<BaseResponse<?>> createMumuText(MumuTextUpsertRequest request);
+  ResponseEntity<BaseResponse<AdminMumuTextResponse>> createMumuText(MumuTextUpsertRequest request);
 
   @Operation(summary = "무무 텍스트 수정")
-  ResponseEntity<BaseResponse<?>> updateMumuText(Long mumuTextId, MumuTextUpsertRequest request);
+  ResponseEntity<BaseResponse<AdminMumuTextResponse>> updateMumuText(
+      Long mumuTextId, MumuTextUpsertRequest request);
 
   @Operation(summary = "무무 텍스트 삭제")
-  ResponseEntity<BaseResponse<?>> deleteMumuText(Long mumuTextId);
+  ResponseEntity<BaseResponse<Void>> deleteMumuText(Long mumuTextId);
 }

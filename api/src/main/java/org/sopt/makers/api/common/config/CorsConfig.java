@@ -4,6 +4,7 @@ import static org.sopt.makers.api.common.security.SecurityConstant.API_KEY_HEADE
 import static org.sopt.makers.api.common.security.SecurityConstant.CORS_ALLOWED_ORIGINS;
 import static org.sopt.makers.api.common.security.SecurityConstant.PATTERN_ALL;
 import static org.sopt.makers.api.common.security.SecurityConstant.SERVICE_NAME_HEADER;
+import static org.sopt.makers.api.common.security.SecurityConstant.TURNSTILE_HEADER;
 
 import java.util.Arrays;
 import java.util.List;
@@ -23,6 +24,7 @@ public class CorsConfig {
     config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
     config.setAllowedHeaders(
         List.of(
+            TURNSTILE_HEADER,
             "Authorization",
             "Content-Type",
             "api-key",

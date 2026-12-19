@@ -3,7 +3,7 @@ package org.sopt.makers.api.controller.crew.admin.mumu.dto;
 import java.time.LocalDateTime;
 import org.sopt.makers.domain.crew.mumu.MumuText;
 
-public record MumuTextResponse(
+public record AdminMumuTextResponse(
     Long id,
     String text,
     String category,
@@ -11,8 +11,8 @@ public record MumuTextResponse(
     LocalDateTime showEndDate,
     MumuTextStatus status) {
 
-  public static MumuTextResponse from(MumuText mumuText, LocalDateTime now) {
-    return new MumuTextResponse(
+  public static AdminMumuTextResponse from(MumuText mumuText, LocalDateTime now) {
+    return new AdminMumuTextResponse(
         mumuText.id(),
         mumuText.text(),
         mumuText.category(),

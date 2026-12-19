@@ -41,9 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class SoptMapService {
 
-  private static final int MAX_TAG_COUNT = 2;
-  private static final int MAX_STATION_COUNT = 3;
-
   private final SoptMapRepositoryPort soptMapRepositoryPort;
   private final MapRecommendRepositoryPort recommendRepositoryPort;
   private final EventGiftRepositoryPort giftRepositoryPort;
@@ -54,10 +51,10 @@ public class SoptMapService {
   @Transactional
   public CreatedSoptMap create(CreateSoptMapCommand command, Long userId) {
     validateUser(userId);
-    validateValues(command.values(), command.stationNames());
+
     validateUniquePlaceName(command.values().placeName());
     boolean firstRegistered = !soptMapRepositoryPort.existsByCreatorId(userId);
-    List<Long> stationIds = subwayStationService.resolveStationIds(command.stationNames());
+    List<Long> stationIds = command.stationIds();
     SoptMap saved =
         soptMapRepositoryPort.save(SoptMap.create(userId, command.values(), stationIds));
     return new CreatedSoptMap(saved.id(), firstRegistered);
@@ -65,13 +62,13 @@ public class SoptMapService {
 
   @Transactional
   public Long update(Long soptMapId, UpdateSoptMapCommand command, Long userId) {
-    validateValues(command.values(), command.stationNames());
+
     SoptMap soptMap = getSoptMap(soptMapId);
     soptMap.validateCreator(userId);
     if (!soptMap.placeName().equals(command.values().placeName())) {
       validateUniquePlaceName(command.values().placeName());
     }
-    List<Long> stationIds = subwayStationService.resolveStationIds(command.stationNames());
+    List<Long> stationIds = command.stationIds();
     return soptMapRepositoryPort.save(soptMap.update(command.values(), stationIds)).id();
   }
 
@@ -248,23 +245,9 @@ public class SoptMapService {
     }
   }
 
-  private void validateValues(SoptMap.Values values, List<String> stationNames) {
-    if (values == null
-        || values.placeName() == null
-        || values.placeName().isBlank()
-        || values.description() == null
-        || values.description().isBlank()
-        || values.mapTags() == null
-        || values.mapTags().size() > MAX_TAG_COUNT
-        || stationNames == null
-        || stationNames.size() > MAX_STATION_COUNT) {
-      throw new SoptMapException(INVALID_SOPT_MAP_VALUE);
-    }
-  }
+  public record CreateSoptMapCommand(SoptMap.Values values, List<Long> stationIds) {}
 
-  public record CreateSoptMapCommand(SoptMap.Values values, List<String> stationNames) {}
-
-  public record UpdateSoptMapCommand(SoptMap.Values values, List<String> stationNames) {}
+  public record UpdateSoptMapCommand(SoptMap.Values values, List<Long> stationIds) {}
 
   public record CreatedSoptMap(Long soptMapId, boolean firstRegistered) {}
 
@@ -279,4 +262,16 @@ public class SoptMapService {
       boolean isRecommended,
       String creatorName,
       boolean isCreator) {}
+
+  public List<SoptMap> markers(List<MapTag> tags, SoptMapSortType sort, String keyword) {
+    var ids = resolveSearchStationIds(keyword);
+    if (keyword != null && !keyword.isBlank() && ids.isEmpty()) return List.of();
+    return soptMapRepositoryPort.markers(tags, sort, ids);
+  }
+
+  public SoptMap forUpdate(Long id, Long userId) {
+    var map = getSoptMap(id);
+    map.validateCreator(userId);
+    return map;
+  }
 }

@@ -1,10 +1,14 @@
 package org.sopt.makers.storage.db.crew.adapter;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.query.criteria.JpaExpression;
 import org.sopt.makers.core.pagination.PageQuery;
 import org.sopt.makers.core.pagination.PageResult;
 import org.sopt.makers.domain.crew.meeting.Meeting;
@@ -14,6 +18,7 @@ import org.sopt.makers.domain.crew.meeting.MeetingStatus;
 import org.sopt.makers.domain.crew.meeting.port.MeetingRepositoryPort;
 import org.sopt.makers.storage.db.common.PageMapper;
 import org.sopt.makers.storage.db.crew.entity.MeetingEntity;
+import org.sopt.makers.storage.db.crew.entity.MeetingTagEntity;
 import org.sopt.makers.storage.db.crew.repository.MeetingJpaRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -149,16 +154,57 @@ public class MeetingRepositoryAdapter implements MeetingRepositoryPort {
                       criteriaBuilder.like(
                           criteriaBuilder.lower(root.get("description")), keyword)));
     }
-    if (condition.category() != null) {
+    if (!condition.categories().isEmpty()) {
+      specification =
+          specification.and((root, q, cb) -> root.get("category").in(condition.categories()));
+    }
+    if (!condition.statuses().isEmpty()) {
       specification =
           specification.and(
-              (root, query, criteriaBuilder) ->
-                  criteriaBuilder.equal(root.get("category"), condition.category()));
+              Specification.anyOf(
+                  condition.statuses().stream()
+                      .map(status -> statusSpecification(status, condition.now()))
+                      .toList()));
     }
-    if (condition.status() != null) {
-      specification = specification.and(statusSpecification(condition.status(), condition.now()));
+    if (condition.activeGeneration() != null) {
+      specification =
+          specification.and(
+              (root, q, cb) ->
+                  cb.and(
+                      cb.isTrue(root.get("canJoinOnlyActiveGeneration")),
+                      cb.equal(root.get("targetActiveGeneration"), condition.activeGeneration())));
+    }
+    if (!condition.joinableParts().isEmpty()) {
+      specification =
+          specification.and(
+              (root, q, cb) ->
+                  containsAny(cb, root.get("joinableParts"), condition.joinableParts()));
+    }
+    if (!condition.keywords().isEmpty()) {
+      specification =
+          specification.and(
+              (root, q, cb) -> {
+                var matches = q.subquery(Integer.class);
+                var tag = matches.from(MeetingTagEntity.class);
+                matches
+                    .select(cb.literal(1))
+                    .where(
+                        cb.equal(tag.get("meetingId"), root.get("id")),
+                        containsAny(cb, tag.get("meetingKeywordTypes"), condition.keywords()));
+                return cb.exists(matches);
+              });
     }
     return specification;
+  }
+
+  // 두 컬럼은 enum 이름 배열을 JSON 문자열로 저장한다. 따옴표까지 비교해 부분 일치를 방지한다.
+  private Predicate containsAny(
+      CriteriaBuilder cb, Path<?> column, List<? extends Enum<?>> values) {
+    var text = ((JpaExpression<?>) column).cast(String.class);
+    return cb.or(
+        values.stream()
+            .map(value -> cb.gt(cb.locate(text, "\"" + value.name() + "\""), 0))
+            .toArray(Predicate[]::new));
   }
 
   private Specification<MeetingEntity> statusSpecification(
@@ -175,5 +221,24 @@ public class MeetingRepositoryAdapter implements MeetingRepositoryPort {
           (root, query, criteriaBuilder) ->
               criteriaBuilder.lessThanOrEqualTo(root.get("endDate"), now);
     };
+  }
+
+  @Override
+  public List<Meeting> findRecruiting(LocalDateTime now) {
+    return meetingJpaRepository
+        .findAll(
+            toSpecification(
+                new MeetingSearchCondition(
+                    null,
+                    List.of(),
+                    List.of(MeetingStatus.APPLY_ABLE),
+                    List.of(),
+                    List.of(),
+                    null,
+                    now)),
+            Sort.by("id").descending())
+        .stream()
+        .map(MeetingEntity::toDomain)
+        .toList();
   }
 }

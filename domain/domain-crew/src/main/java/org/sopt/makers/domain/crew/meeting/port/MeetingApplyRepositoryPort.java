@@ -31,4 +31,6 @@ public interface MeetingApplyRepositoryPort {
   void deleteByMeetingIdAndUserId(Long meetingId, Long userId);
 
   void deleteAllByMeetingId(Long meetingId);
+
+  List<MeetingApply> findAllByUserIdOrderByIdDesc(Long userId);
 }

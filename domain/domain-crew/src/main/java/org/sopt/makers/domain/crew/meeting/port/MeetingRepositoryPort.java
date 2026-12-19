@@ -1,5 +1,6 @@
 package org.sopt.makers.domain.crew.meeting.port;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.sopt.makers.core.pagination.PageQuery;
@@ -36,4 +37,6 @@ public interface MeetingRepositoryPort {
   void clearMeetingDemandId(Long meetingDemandId);
 
   void delete(Meeting meeting);
+
+  List<Meeting> findRecruiting(LocalDateTime now);
 }

@@ -120,9 +120,13 @@ public class SoptMapQuerydslRepository {
   private OrderSpecifier<?>[] orderBy(
       SoptMapSortType sortType, NumberExpression<Long> recommendCount) {
     if (sortType == SoptMapSortType.POPULAR) {
-      return new OrderSpecifier<?>[] {recommendCount.desc(), soptMapEntity.createdAt.desc()};
+      return new OrderSpecifier<?>[] {
+        recommendCount.desc(), soptMapEntity.createdAt.desc(), soptMapEntity.id.desc()
+      };
     }
-    return new OrderSpecifier<?>[] {soptMapEntity.createdAt.desc(), recommendCount.desc()};
+    return new OrderSpecifier<?>[] {
+      soptMapEntity.createdAt.desc(), recommendCount.desc(), soptMapEntity.id.desc()
+    };
   }
 
   private Predicate mapTagFilter(List<MapTag> mapTags) {
@@ -152,5 +156,32 @@ public class SoptMapQuerydslRepository {
           builder.or(stationText.like("%," + stationId + "]"));
         });
     return builder;
+  }
+
+  public List<SoptMapEntity> markers(List<MapTag> tags, SoptMapSortType sort, List<Long> stations) {
+    return queryFactory
+        .selectFrom(soptMapEntity)
+        .leftJoin(mapRecommendEntity)
+        .on(
+            mapRecommendEntity
+                .soptMapId
+                .eq(soptMapEntity.id)
+                .and(mapRecommendEntity.active.isTrue()))
+        .where(mapTagFilter(tags), stationFilter(stations))
+        .groupBy(soptMapEntity.id)
+        .orderBy(orderBy(sort, mapRecommendEntity.id.count()))
+        .fetch();
+  }
+
+  public List<SoptMapEntity> missingLocations(long afterId, int limit) {
+    return queryFactory
+        .selectFrom(soptMapEntity)
+        .where(
+            soptMapEntity.id.gt(afterId),
+            soptMapEntity.roadAddress.isNotNull(),
+            soptMapEntity.latitude.isNull().or(soptMapEntity.longitude.isNull()))
+        .orderBy(soptMapEntity.id.asc())
+        .limit(limit)
+        .fetch();
   }
 }

@@ -87,4 +87,10 @@ public class PostRepositoryAdapter implements PostRepositoryPort {
   public long countByMeetingId(Long meetingId) {
     return repository.countByMeetingId(meetingId);
   }
+
+  @Override
+  @Transactional
+  public void deleteById(Long id) {
+    repository.deleteById(id);
+  }
 }

@@ -25,6 +25,7 @@ import org.sopt.makers.core.response.BaseResponse;
 import org.sopt.makers.domain.playground.post.comment.PostComment;
 import org.sopt.makers.domain.playground.post.report.PostCommentReport;
 import org.sopt.makers.domain.playground.post.service.PostCommentService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -45,18 +47,19 @@ public class CommentController implements CommentApi {
 
   @Override
   @PostMapping
-  public ResponseEntity<BaseResponse<?>> createComment(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<CreateCommentResponse>> createComment(
       @Valid @RequestBody CreateCommentRequest request, @CurrentUserId Long userId) {
     PostComment comment =
         commentService.createComment(request.postId(), request.toCommand(), userId);
-    return ResponseFactory.success(CREATE_COMMENT, new CreateCommentResponse(comment.id()));
+    return ResponseFactory.typedSuccess(CREATE_COMMENT, new CreateCommentResponse(comment.id()));
   }
 
   @Override
   @GetMapping
-  public ResponseEntity<BaseResponse<?>> getComments(
+  public ResponseEntity<BaseResponse<CommentPageResponse>> getComments(
       @Valid @ModelAttribute GetCommentsRequest request, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         GET_COMMENTS,
         CommentPageResponse.from(
             commentService.findComments(
@@ -65,13 +68,13 @@ public class CommentController implements CommentApi {
 
   @Override
   @PutMapping("/{commentId}")
-  public ResponseEntity<BaseResponse<?>> updateComment(
+  public ResponseEntity<BaseResponse<UpdateCommentResponse>> updateComment(
       @PathVariable Long commentId,
       @Valid @RequestBody UpdateCommentRequest request,
       @CurrentUserId Long userId) {
     PostCommentService.UpdatedComment updated =
         commentService.updateComment(commentId, request.contents(), userId);
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         UPDATE_COMMENT,
         new UpdateCommentResponse(
             updated.comment().id(),
@@ -81,34 +84,36 @@ public class CommentController implements CommentApi {
 
   @Override
   @DeleteMapping("/{commentId}")
-  public ResponseEntity<BaseResponse<?>> deleteComment(
+  public ResponseEntity<BaseResponse<Void>> deleteComment(
       @PathVariable Long commentId, @CurrentUserId Long userId) {
     commentService.deleteComment(commentId, userId);
-    return ResponseFactory.success(DELETE_COMMENT);
+    return ResponseFactory.typedSuccess(DELETE_COMMENT);
   }
 
   @Override
   @PostMapping("/{commentId}/report")
-  public ResponseEntity<BaseResponse<?>> reportComment(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<ReportCommentResponse>> reportComment(
       @PathVariable Long commentId, @CurrentUserId Long userId) {
     PostCommentReport report = commentService.reportComment(commentId, userId);
-    return ResponseFactory.success(REPORT_COMMENT, new ReportCommentResponse(report.id()));
+    return ResponseFactory.typedSuccess(REPORT_COMMENT, new ReportCommentResponse(report.id()));
   }
 
   @Override
   @PostMapping("/{commentId}/like")
-  public ResponseEntity<BaseResponse<?>> toggleCommentLike(
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<BaseResponse<ToggleCommentLikeResponse>> toggleCommentLike(
       @PathVariable Long commentId, @CurrentUserId Long userId) {
-    return ResponseFactory.success(
+    return ResponseFactory.typedSuccess(
         TOGGLE_COMMENT_LIKE,
         new ToggleCommentLikeResponse(commentService.toggleCommentLike(commentId, userId)));
   }
 
   @Override
   @PostMapping("/mention")
-  public ResponseEntity<BaseResponse<?>> mentionUsers(
+  public ResponseEntity<BaseResponse<Void>> mentionUsers(
       @Valid @RequestBody MentionCommentRequest request, @CurrentUserId Long userId) {
     commentService.mentionUsers(request.postId(), request.orgIds(), request.content(), userId);
-    return ResponseFactory.success(MENTION_COMMENT_USERS);
+    return ResponseFactory.typedSuccess(MENTION_COMMENT_USERS);
   }
 }

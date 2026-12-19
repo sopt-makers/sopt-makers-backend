@@ -36,6 +36,7 @@ import org.sopt.makers.domain.crew.meeting.Member;
 import org.sopt.makers.domain.crew.meeting.MemberRole;
 import org.sopt.makers.domain.crew.meeting.exception.MeetingException;
 import org.sopt.makers.domain.crew.meeting.exception.MeetingFailure;
+import org.sopt.makers.domain.crew.meeting.port.MeetingActiveGenerationPort;
 import org.sopt.makers.domain.crew.meeting.port.MeetingApplyRepositoryPort;
 import org.sopt.makers.domain.crew.meeting.port.MeetingRepositoryPort;
 import org.sopt.makers.domain.crew.meeting.port.MeetingUserPort;
@@ -53,7 +54,13 @@ class MeetingServiceTest {
   private final MemberRepositoryPort memberRepository = mock(MemberRepositoryPort.class);
   private final MeetingUserPort userPort = mock(MeetingUserPort.class);
   private final MeetingService service =
-      new MeetingService(meetingRepository, applyRepository, memberRepository, userPort, CLOCK);
+      new MeetingService(
+          meetingRepository,
+          applyRepository,
+          memberRepository,
+          userPort,
+          CLOCK,
+          mock(MeetingActiveGenerationPort.class));
 
   @Test
   @DisplayName("모임 생성 시 모임장과 공동 모임장을 역할별 Member로 저장한다")
@@ -318,7 +325,12 @@ class MeetingServiceTest {
 
     service.searchMeetings(
         new MeetingService.SearchMeetingsCommand(
-            " 러닝 ", MeetingCategory.STUDY, MeetingStatus.APPLY_ABLE),
+            " 러닝 ",
+            List.of(MeetingCategory.STUDY),
+            List.of(MeetingStatus.APPLY_ABLE),
+            List.of(),
+            List.of(),
+            false),
         1,
         10);
 
@@ -326,8 +338,8 @@ class MeetingServiceTest {
         ArgumentCaptor.forClass(MeetingSearchCondition.class);
     verify(meetingRepository).search(conditionCaptor.capture(), eq(new PageQuery(1, 10)));
     assertThat(conditionCaptor.getValue().search()).isEqualTo("러닝");
-    assertThat(conditionCaptor.getValue().category()).isEqualTo(MeetingCategory.STUDY);
-    assertThat(conditionCaptor.getValue().status()).isEqualTo(MeetingStatus.APPLY_ABLE);
+    assertThat(conditionCaptor.getValue().categories()).containsExactly(MeetingCategory.STUDY);
+    assertThat(conditionCaptor.getValue().statuses()).containsExactly(MeetingStatus.APPLY_ABLE);
     assertThat(conditionCaptor.getValue().now()).isEqualTo(LocalDateTime.of(2026, 9, 1, 12, 0));
   }
 
@@ -342,7 +354,13 @@ class MeetingServiceTest {
     Clock clock =
         Clock.fixed(LocalDateTime.parse(now).atZone(CLOCK.getZone()).toInstant(), CLOCK.getZone());
     MeetingService timedService =
-        new MeetingService(meetingRepository, applyRepository, memberRepository, userPort, clock);
+        new MeetingService(
+            meetingRepository,
+            applyRepository,
+            memberRepository,
+            userPort,
+            clock,
+            mock(MeetingActiveGenerationPort.class));
     when(meetingRepository.findById(1L)).thenReturn(Optional.of(meeting(1L)));
     when(memberRepository.findAllByMeetingId(1L)).thenReturn(List.of(Member.leader(1L, 10L)));
     when(userPort.findById(10L))
@@ -508,5 +526,26 @@ class MeetingServiceTest {
 
   private PageResult<Meeting> page(Meeting meeting) {
     return new PageResult<>(List.of(meeting), 1, 1, 1, 10, false, false);
+  }
+
+  @Test
+  void 공동모임장도_신청자_연락처_CSV를_받을_수_없다() {
+    when(meetingRepository.findById(1L)).thenReturn(Optional.of(meeting(1L)));
+    when(memberRepository.findAllByMeetingId(1L))
+        .thenReturn(List.of(Member.leader(1L, 10L), new Member(1L, 30L, MemberRole.CO_LEADER)));
+    assertThatThrownBy(() -> service.csvApplicants(1L, 30L, "asc"))
+        .isInstanceOf(MeetingException.class);
+    verify(applyRepository, never()).findAllByMeetingId(1L);
+  }
+
+  @Test
+  void 개설자는_신청자_CSV를_조회할_수_있다() {
+    when(meetingRepository.findById(1L)).thenReturn(Optional.of(meeting(1L)));
+    when(memberRepository.findAllByMeetingId(1L)).thenReturn(List.of(Member.leader(1L, 10L)));
+    when(applyRepository.findAllByMeetingId(1L))
+        .thenReturn(List.of(apply(MeetingApplyStatus.WAITING)));
+    when(userPort.findAllById(List.of(20L)))
+        .thenReturn(List.of(new MeetingUser(20L, "지원자", null, List.of())));
+    assertThat(service.csvApplicants(1L, 10L, "desc")).hasSize(1);
   }
 }

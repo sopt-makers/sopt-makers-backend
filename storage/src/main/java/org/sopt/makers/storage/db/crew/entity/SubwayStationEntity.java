@@ -37,4 +37,10 @@ public class SubwayStationEntity extends BaseEntity {
   public SubwayStation toDomain() {
     return new SubwayStation(id, name, lines, getCreatedAt(), getUpdatedAt());
   }
+
+  @Column(precision = 10, scale = 7)
+  private java.math.BigDecimal latitude;
+
+  @Column(precision = 10, scale = 7)
+  private java.math.BigDecimal longitude;
 }

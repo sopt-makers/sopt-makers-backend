@@ -20,14 +20,14 @@ class DiningControllerTest {
   final MockMvc mvc = CrewChannelMockMvc.of(new DiningV2Controller(service), 10L);
 
   @Test
-  void 목록은_기존_원시_JSON_계약과_기본페이징을_유지한다() throws Exception {
+  void 목록은_data에_기본페이징과_회식을_반환한다() throws Exception {
     when(service.getDinings(any(), eq(10L)))
         .thenReturn(new GetDiningsResult(List.of(), new PageMetaDto(1, 12, 0, 0)));
     mvc.perform(get("/dining/v2"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.dinings").isArray())
-        .andExpect(jsonPath("$.meta.take").value(12))
-        .andExpect(jsonPath("$.meta.hasNextPage").value(false));
+        .andExpect(jsonPath("$.data.dinings").isArray())
+        .andExpect(jsonPath("$.data.meta.take").value(12))
+        .andExpect(jsonPath("$.data.meta.hasNextPage").value(false));
   }
 
   @Test
@@ -50,7 +50,7 @@ class DiningControllerTest {
    {"title":"회식","diningDate":"2026.11.14","joinableParts":["SERVER"]}
    """))
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.meetingId").value(100));
+        .andExpect(jsonPath("$.data.meetingId").value(100));
   }
 
   @Test
@@ -67,8 +67,10 @@ class DiningControllerTest {
   }
 
   @Test
-  void 참석취소는_204로_응답한다() throws Exception {
-    mvc.perform(delete("/dining/v2/1/rounds/2/attendance")).andExpect(status().isNoContent());
+  void 참석취소는_200과_성공_본문을_반환한다() throws Exception {
+    mvc.perform(delete("/dining/v2/1/rounds/2/attendance"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.success").value(true));
     verify(service).cancelAttendance(1L, 2L, 10L);
   }
 
@@ -108,8 +110,8 @@ class DiningControllerTest {
                 List.of(round)));
     mvc.perform(get("/dining/v2/1"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.rounds[0].startTime").value("18:30"))
-        .andExpect(jsonPath("$.isLeader").value(true))
-        .andExpect(jsonPath("$.isEnded").value(false));
+        .andExpect(jsonPath("$.data.rounds[0].startTime").value("18:30"))
+        .andExpect(jsonPath("$.data.isLeader").value(true))
+        .andExpect(jsonPath("$.data.isEnded").value(false));
   }
 }

@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.sopt.makers.core.pagination.PageQuery;
 import org.sopt.makers.core.pagination.PageResult;
 import org.sopt.makers.domain.crew.soptmap.MapTag;
+import org.sopt.makers.domain.crew.soptmap.PlaceLocation;
 import org.sopt.makers.domain.crew.soptmap.SoptMap;
 import org.sopt.makers.domain.crew.soptmap.SoptMapSearchResult;
 import org.sopt.makers.domain.crew.soptmap.SoptMapSortType;
@@ -82,5 +83,31 @@ public class SoptMapRepositoryAdapter implements SoptMapRepositoryPort {
   @Transactional
   public void delete(SoptMap soptMap) {
     jpaRepository.delete(SoptMapEntity.fromDomain(soptMap));
+  }
+
+  @Override
+  public List<SoptMap> markers(List<MapTag> tags, SoptMapSortType sort, List<Long> stations) {
+    return querydslRepository.markers(tags, sort, stations).stream()
+        .map(SoptMapEntity::toDomain)
+        .toList();
+  }
+
+  @Override
+  public List<SoptMap> missingLocations(long afterId, int limit) {
+    return querydslRepository.missingLocations(afterId, limit).stream()
+        .map(SoptMapEntity::toDomain)
+        .toList();
+  }
+
+  @Override
+  @Transactional
+  public boolean fillLocation(
+      Long id, String address, PlaceLocation location, List<Long> stations) {
+    var entity = jpaRepository.lockById(id).orElse(null);
+    if (entity == null
+        || !address.equals(entity.getRoadAddress())
+        || (entity.getLatitude() != null && entity.getLongitude() != null)) return false;
+    entity.fillLocation(location, stations);
+    return true;
   }
 }

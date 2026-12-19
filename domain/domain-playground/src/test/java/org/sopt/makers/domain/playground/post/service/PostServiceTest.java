@@ -95,4 +95,14 @@ class PostServiceTest {
   private MeetingPostContext meeting(boolean member) {
     return new MeetingPostContext(10L, "모임", "스터디", List.of(), "설명", member);
   }
+
+  @Test
+  void 작성자만_게시글을_삭제한다() {
+    var post = Post.createMeetingPost(1L, 10L, "제목", "내용", List.of(), PostContentType.NORMAL);
+    when(postRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(post));
+    assertThatThrownBy(() -> service.deleteMeetingPost(3L, 2L)).isInstanceOf(PostException.class);
+    org.mockito.Mockito.verify(postRepository, org.mockito.Mockito.never()).deleteById(3L);
+    service.deleteMeetingPost(3L, post.writerId());
+    verify(postRepository).deleteById(3L);
+  }
 }

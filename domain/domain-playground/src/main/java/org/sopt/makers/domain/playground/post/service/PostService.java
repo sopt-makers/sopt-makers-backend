@@ -351,4 +351,11 @@ public class PostService {
       boolean hasHomeFeed,
       String mumuText,
       List<PostView> posts) {}
+
+  @Transactional
+  public void deleteMeetingPost(Long postId, Long userId) {
+    Post post = getPostForUpdate(postId);
+    post.validateWriter(userId);
+    postRepositoryPort.deleteById(postId);
+  }
 }

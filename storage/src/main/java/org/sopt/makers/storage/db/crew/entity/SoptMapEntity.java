@@ -10,11 +10,13 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.sopt.makers.domain.crew.soptmap.MapTag;
+import org.sopt.makers.domain.crew.soptmap.PlaceLocation;
 import org.sopt.makers.domain.crew.soptmap.SoptMap;
 import org.sopt.makers.storage.db.common.BaseEntity;
 import org.sopt.makers.storage.db.crew.converter.LongListConverter;
@@ -37,7 +39,7 @@ public class SoptMapEntity extends BaseEntity {
   @Column(name = "place_name", nullable = false, unique = true)
   private String placeName;
 
-  @Column(nullable = false, length = 500)
+  @Column(length = 500)
   private String description;
 
   @Convert(converter = MapTagListConverter.class)
@@ -47,11 +49,39 @@ public class SoptMapEntity extends BaseEntity {
   @Column(name = "naver_link")
   private String naverLink;
 
-  @Column(name = "kakao_link")
+  @Column(name = "kakao_link", length = 500)
   private String kakaoLink;
 
   @Column(name = "creator_id", nullable = false)
   private Long creatorId;
+
+  @Column(length = 80)
+  private String goodPoint;
+
+  @Column(length = 80)
+  private String badPoint;
+
+  private Integer capacity;
+  private Long totalPrice;
+  private Integer nights;
+
+  @Column(length = 1000)
+  private String reservationLink;
+
+  @Column(length = 255)
+  private String roadAddress;
+
+  @Column(length = 100)
+  private String detailAddress;
+
+  @Column(length = 100)
+  private String kakaoPlaceName;
+
+  @Column(precision = 10, scale = 7)
+  private BigDecimal latitude;
+
+  @Column(precision = 10, scale = 7)
+  private BigDecimal longitude;
 
   @Builder(access = PRIVATE)
   private SoptMapEntity(
@@ -62,7 +92,19 @@ public class SoptMapEntity extends BaseEntity {
       List<MapTag> mapTags,
       String naverLink,
       String kakaoLink,
-      Long creatorId) {
+      Long creatorId,
+      SoptMap.Details details) {
+    this.goodPoint = details.goodPoint();
+    this.badPoint = details.badPoint();
+    this.capacity = details.capacity();
+    this.totalPrice = details.totalPrice();
+    this.nights = details.nights();
+    this.reservationLink = details.reservationLink();
+    this.roadAddress = details.roadAddress();
+    this.detailAddress = details.detailAddress();
+    this.kakaoPlaceName = details.kakaoPlaceName();
+    this.latitude = details.latitude();
+    this.longitude = details.longitude();
     this.id = id;
     this.nearbyStationIds = nearbyStationIds;
     this.placeName = placeName;
@@ -82,6 +124,18 @@ public class SoptMapEntity extends BaseEntity {
         mapTags,
         naverLink,
         kakaoLink,
+        new SoptMap.Details(
+            goodPoint,
+            badPoint,
+            capacity,
+            totalPrice,
+            nights,
+            reservationLink,
+            roadAddress,
+            detailAddress,
+            kakaoPlaceName,
+            latitude,
+            longitude),
         creatorId,
         getCreatedAt(),
         getUpdatedAt());
@@ -96,7 +150,15 @@ public class SoptMapEntity extends BaseEntity {
         .mapTags(map.mapTags())
         .naverLink(map.naverLink())
         .kakaoLink(map.kakaoLink())
+        .details(map.details())
         .creatorId(map.creatorId())
         .build();
+  }
+
+  public void fillLocation(PlaceLocation location, List<Long> stations) {
+    roadAddress = location.roadAddress();
+    latitude = location.latitude();
+    longitude = location.longitude();
+    nearbyStationIds = stations;
   }
 }

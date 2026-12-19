@@ -47,11 +47,11 @@ class SoptMapServiceTest {
     when(userPort.findById(1L)).thenReturn(Optional.of(new SoptMapUser(1L, "유저")));
     when(soptMapRepository.existsByPlaceName("온더플랜")).thenReturn(false);
     when(soptMapRepository.existsByCreatorId(1L)).thenReturn(false);
-    when(stationService.resolveStationIds(List.of("강남역"))).thenReturn(List.of(10L));
+
     when(soptMapRepository.save(any())).thenReturn(soptMap(20L, 1L));
 
     SoptMapService.CreatedSoptMap result =
-        service.create(new SoptMapService.CreateSoptMapCommand(values(), List.of("강남역")), 1L);
+        service.create(new SoptMapService.CreateSoptMapCommand(values(), List.of(10L)), 1L);
 
     assertThat(result.soptMapId()).isEqualTo(20L);
     assertThat(result.firstRegistered()).isTrue();
@@ -93,7 +93,12 @@ class SoptMapServiceTest {
 
   private SoptMap.Values values() {
     return new SoptMap.Values(
-        "온더플랜", "장소가 좋아요", List.of(MapTag.CAFE), "https://naver", "https://kakao");
+        "온더플랜",
+        "장소가 좋아요",
+        List.of(MapTag.CAFE),
+        "https://naver",
+        "https://kakao",
+        new SoptMap.Details(null, null, null, null, null, null, "도로명", null, null, null, null));
   }
 
   private SoptMap soptMap(Long id, Long creatorId) {
@@ -105,6 +110,7 @@ class SoptMapServiceTest {
         List.of(MapTag.CAFE),
         "https://naver",
         "https://kakao",
+        values().details(),
         creatorId,
         null,
         null);

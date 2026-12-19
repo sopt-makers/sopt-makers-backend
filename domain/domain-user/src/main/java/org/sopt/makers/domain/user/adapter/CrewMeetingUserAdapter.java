@@ -23,4 +23,9 @@ public class CrewMeetingUserAdapter implements CrewMeetingUserPort {
   public List<User> findAllWithActivitiesByIds(List<Long> userIds) {
     return userQueryService.findAllWithActivitiesByIds(userIds);
   }
+
+  @Override
+  public List<Long> findAllUserIds() {
+    return userQueryService.findAllUserIds();
+  }
 }

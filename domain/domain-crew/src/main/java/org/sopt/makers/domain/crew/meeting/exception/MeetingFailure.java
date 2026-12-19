@@ -9,6 +9,8 @@ import org.sopt.makers.core.code.FailureCode;
 @Getter
 @RequiredArgsConstructor(access = PRIVATE)
 public enum MeetingFailure implements FailureCode {
+  CAPTCHA_FAILED(403, "봇 방지 인증에 실패했습니다."),
+  CAPTCHA_UNAVAILABLE(503, "봇 방지 인증을 사용할 수 없습니다."),
   NOT_FOUND_MEETING(404, "모임을 찾을 수 없습니다."),
   NOT_FOUND_APPLY(404, "모임 신청 정보를 찾을 수 없습니다."),
   NOT_FOUND_USER(404, "사용자를 찾을 수 없습니다."),

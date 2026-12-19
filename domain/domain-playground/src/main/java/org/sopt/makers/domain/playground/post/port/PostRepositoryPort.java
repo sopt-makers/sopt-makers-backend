@@ -28,4 +28,6 @@ public interface PostRepositoryPort {
       Long writerId);
 
   long countByMeetingId(Long meetingId);
+
+  void deleteById(Long id);
 }

@@ -1,10 +1,13 @@
 package org.sopt.makers.api.controller.crew.soptmap.dto;
 
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import org.sopt.makers.core.pagination.PageResult;
 import org.sopt.makers.domain.crew.soptmap.service.SoptMapService;
 
-public record SoptMapPageResponse(List<SoptMapListItemResponse> soptMaps, PageMeta meta) {
+public record SoptMapPageResponse(
+    @NotNull List<SoptMapListItemResponse> soptMaps,
+    @jakarta.validation.constraints.NotNull PageMeta meta) {
 
   public static SoptMapPageResponse from(PageResult<SoptMapService.SoptMapView> page) {
     return new SoptMapPageResponse(

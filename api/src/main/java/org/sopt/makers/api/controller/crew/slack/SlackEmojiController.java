@@ -39,29 +39,29 @@ public class SlackEmojiController implements SlackEmojiApi {
 
   @Override
   @PostMapping
-  public ResponseEntity<BaseResponse<?>> addEmoji(
+  public ResponseEntity<BaseResponse<Void>> addEmoji(
       @Valid @RequestBody AddSlackEmojiRequest request) {
     validateToken(request.identifiedPwd());
     slackEmojiService.addMapping(request.toCommand());
-    return ResponseFactory.success(ADD_SLACK_EMOJI);
+    return ResponseFactory.typedSuccess(ADD_SLACK_EMOJI);
   }
 
   @Override
   @PatchMapping
-  public ResponseEntity<BaseResponse<?>> updateEmoji(
+  public ResponseEntity<BaseResponse<Void>> updateEmoji(
       @Valid @RequestBody UpdateSlackEmojiRequest request) {
     validateToken(request.identifiedPwd());
     slackEmojiService.updateCallEmoji(request.originalCallEmoji(), request.updateCallEmoji());
-    return ResponseFactory.success(UPDATE_SLACK_EMOJI);
+    return ResponseFactory.typedSuccess(UPDATE_SLACK_EMOJI);
   }
 
   @Override
   @DeleteMapping
-  public ResponseEntity<BaseResponse<?>> deleteEmoji(
+  public ResponseEntity<BaseResponse<Void>> deleteEmoji(
       @Valid @RequestBody DeleteSlackEmojiRequest request) {
     validateToken(request.identifiedPwd());
     slackEmojiService.deleteCallEmoji(request.callEmoji());
-    return ResponseFactory.success(DELETE_SLACK_EMOJI);
+    return ResponseFactory.typedSuccess(DELETE_SLACK_EMOJI);
   }
 
   private void validateToken(String providedToken) {
