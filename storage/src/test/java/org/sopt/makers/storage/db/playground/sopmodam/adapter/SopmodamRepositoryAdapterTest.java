@@ -17,6 +17,7 @@ import org.sopt.makers.domain.playground.sopmodam.exception.SopmodamFailure;
 import org.sopt.makers.storage.support.SopmodamJpaTestConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ContextConfiguration;
@@ -37,6 +38,38 @@ class SopmodamRepositoryAdapterTest {
   @Autowired private SopmodamQuestionRepositoryAdapter questions;
   @Autowired private SopmodamVoteRepositoryAdapter votes;
   @Autowired private SopmodamAnswerRepositoryAdapter answers;
+  @Autowired private TestEntityManager entityManager;
+
+  @Test
+  @DisplayName("답변 공개 마감 시각을 저장하고, 수정 때 null 로 지울 수 있다")
+  void revealEndAt() {
+    LocalDateTime revealEndAt = VOTE_END_AT.plusDays(30);
+    SopmodamRound saved =
+        rounds.save(
+            SopmodamRound.create(
+                37,
+                "회차",
+                VOTE_END_AT.minusDays(5),
+                VOTE_END_AT,
+                VOTE_END_AT.plusDays(20),
+                revealEndAt));
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(rounds.findById(saved.id()).orElseThrow().revealEndAt()).isEqualTo(revealEndAt);
+
+    rounds.update(
+        saved.id(),
+        saved.generation(),
+        saved.eventName(),
+        saved.voteStartAt(),
+        saved.voteEndAt(),
+        saved.answerEndAt(),
+        null);
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(rounds.findById(saved.id()).orElseThrow().revealEndAt()).isNull();
+  }
 
   @Test
   @DisplayName("최종 질문 조건부 저장은 이미 정해진 값을 덮어쓰지 않는다")
@@ -158,7 +191,8 @@ class SopmodamRepositoryAdapterTest {
 
   private SopmodamRound round(LocalDateTime voteEndAt) {
     return rounds.save(
-        SopmodamRound.create(37, "회차", voteEndAt.minusDays(5), voteEndAt, voteEndAt.plusDays(20)));
+        SopmodamRound.create(
+            37, "회차", voteEndAt.minusDays(5), voteEndAt, voteEndAt.plusDays(20), null));
   }
 
   private List<SopmodamQuestion> saveQuestions(SopmodamRound round, String... contents) {

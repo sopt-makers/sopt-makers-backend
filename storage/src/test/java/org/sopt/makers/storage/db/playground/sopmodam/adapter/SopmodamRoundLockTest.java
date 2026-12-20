@@ -50,7 +50,12 @@ class SopmodamRoundLockTest {
         rounds
             .save(
                 SopmodamRound.create(
-                    37, "회차", VOTE_END_AT.minusDays(5), VOTE_END_AT, VOTE_END_AT.plusDays(20)))
+                    37,
+                    "회차",
+                    VOTE_END_AT.minusDays(5),
+                    VOTE_END_AT,
+                    VOTE_END_AT.plusDays(20),
+                    null))
             .id();
     TransactionTemplate transaction = new TransactionTemplate(transactionManager);
     CountDownLatch locked = new CountDownLatch(1);

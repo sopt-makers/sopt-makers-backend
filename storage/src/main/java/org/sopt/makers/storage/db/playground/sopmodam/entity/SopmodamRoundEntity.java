@@ -42,6 +42,8 @@ public class SopmodamRoundEntity extends BaseEntity {
   @Column(nullable = false)
   private LocalDateTime answerEndAt;
 
+  private LocalDateTime revealEndAt;
+
   public static SopmodamRoundEntity from(SopmodamRound round) {
     return SopmodamRoundEntity.builder()
         .id(round.id())
@@ -51,12 +53,20 @@ public class SopmodamRoundEntity extends BaseEntity {
         .voteEndAt(round.voteEndAt())
         .selectedQuestionId(round.selectedQuestionId())
         .answerEndAt(round.answerEndAt())
+        .revealEndAt(round.revealEndAt())
         .build();
   }
 
   public SopmodamRound toDomain() {
     return new SopmodamRound(
-        id, generation, eventName, voteStartAt, voteEndAt, selectedQuestionId, answerEndAt);
+        id,
+        generation,
+        eventName,
+        voteStartAt,
+        voteEndAt,
+        selectedQuestionId,
+        answerEndAt,
+        revealEndAt);
   }
 
   public void update(
@@ -64,12 +74,14 @@ public class SopmodamRoundEntity extends BaseEntity {
       String eventName,
       LocalDateTime voteStartAt,
       LocalDateTime voteEndAt,
-      LocalDateTime answerEndAt) {
+      LocalDateTime answerEndAt,
+      LocalDateTime revealEndAt) {
     this.generation = generation;
     this.eventName = eventName;
     this.voteStartAt = voteStartAt;
     this.voteEndAt = voteEndAt;
     this.answerEndAt = answerEndAt;
+    this.revealEndAt = revealEndAt;
   }
 
   public void selectQuestion(Long questionId) {
