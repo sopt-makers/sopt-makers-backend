@@ -50,6 +50,7 @@ public class SopmodamAdminService {
     LocalDateTime now = now();
     roundPolicy.validateScheduleOrder(
         command.voteStartAt(), command.voteEndAt(), command.answerEndAt());
+    roundPolicy.validateRevealEnd(command.answerEndAt(), command.revealEndAt());
     if (roundRepositoryPort.existsOverlapping(command.voteStartAt(), command.answerEndAt())) {
       throw new SopmodamException(OVERLAPPING_ROUND);
     }
@@ -61,7 +62,8 @@ public class SopmodamAdminService {
                 command.eventName(),
                 command.voteStartAt(),
                 command.voteEndAt(),
-                command.answerEndAt()));
+                command.answerEndAt(),
+                command.revealEndAt()));
     saveQuestions(round.id(), questions);
     return buildRoundDetail(round, now);
   }
@@ -107,6 +109,7 @@ public class SopmodamAdminService {
     SopmodamRound round = reader.getRound(roundId);
     roundPolicy.validateScheduleOrder(
         command.voteStartAt(), command.voteEndAt(), command.answerEndAt());
+    roundPolicy.validateRevealEnd(command.answerEndAt(), command.revealEndAt());
     roundPolicy.validateScheduleChange(round, command.voteStartAt(), command.voteEndAt(), now);
     if (roundRepositoryPort.existsOverlappingExcept(
         roundId, command.voteStartAt(), command.answerEndAt())) {
@@ -119,7 +122,8 @@ public class SopmodamAdminService {
         command.eventName(),
         command.voteStartAt(),
         command.voteEndAt(),
-        command.answerEndAt());
+        command.answerEndAt(),
+        command.revealEndAt());
     return buildRoundDetail(reader.getRound(roundId), now);
   }
 

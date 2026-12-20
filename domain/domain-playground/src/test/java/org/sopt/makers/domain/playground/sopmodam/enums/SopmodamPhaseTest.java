@@ -16,7 +16,8 @@ class SopmodamPhaseTest {
           "SOPT 첫 협업",
           LocalDateTime.of(2026, 10, 10, 0, 0),
           LocalDateTime.of(2026, 10, 15, 0, 0),
-          LocalDateTime.of(2026, 11, 5, 0, 0));
+          LocalDateTime.of(2026, 11, 5, 0, 0),
+          null);
 
   @ParameterizedTest(name = "{0} → {1}")
   @DisplayName("경계 시각의 직전과 정각에서 단계가 바뀐다 (시작 포함, 종료 미포함)")
