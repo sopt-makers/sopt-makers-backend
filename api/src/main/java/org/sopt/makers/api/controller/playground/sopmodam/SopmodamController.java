@@ -61,8 +61,12 @@ public class SopmodamController implements SopmodamApi {
   @Override
   @GetMapping("/rounds/{roundId}/answers")
   public ResponseEntity<BaseResponse<?>> getAnswers(@PathVariable Long roundId) {
-    return ResponseFactory.success(
-        GET_ANSWERS, SopmodamAnswerListResponse.from(sopmodamService.getAnswers(roundId)));
+    return sopmodamService
+        .getAnswers(roundId)
+        .map(
+            answers ->
+                ResponseFactory.success(GET_ANSWERS, SopmodamAnswerListResponse.from(answers)))
+        .orElseGet(() -> ResponseEntity.noContent().build());
   }
 
   @Override

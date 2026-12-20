@@ -37,16 +37,22 @@ public record SopmodamRoundUpdateRequest(
         LocalDateTime voteEndAt,
     @Schema(
             requiredMode = Schema.RequiredMode.REQUIRED,
-            description = "답변 모집 마감 시각이자 공개 시각 (KST)",
+            description = "답변 모집 마감 시각이자 공개 시작 시각 (KST)",
             example = "2026-11-05T00:00:00")
         @NotNull(message = "필요한 값이 없습니다")
-        LocalDateTime answerEndAt) {
+        LocalDateTime answerEndAt,
+    @Schema(
+            description =
+                "답변 공개 마감 시각 (KST). 선택. 비우면 공개 마감 없음. answerEndAt 보다 늦어야 함. 보내지 않으면 지워짐(전체 덮어쓰기)",
+            example = "2026-11-20T00:00:00")
+        LocalDateTime revealEndAt) {
 
   public SopmodamRoundUpdateRequest {
     eventName = eventName == null ? null : eventName.strip();
   }
 
   public SopmodamRoundCommand toCommand() {
-    return new SopmodamRoundCommand(generation, eventName, voteStartAt, voteEndAt, answerEndAt);
+    return new SopmodamRoundCommand(
+        generation, eventName, voteStartAt, voteEndAt, answerEndAt, revealEndAt);
   }
 }
