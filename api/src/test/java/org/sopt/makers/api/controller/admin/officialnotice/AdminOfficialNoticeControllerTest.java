@@ -166,7 +166,13 @@ class AdminOfficialNoticeControllerTest {
         .thenReturn(
             new NoticeDetailView(
                 new NoticeView(
-                    notice, alarm, AlarmStatus.SCHEDULED, null, false, NoticeReminderSummary.NONE),
+                    notice,
+                    alarm,
+                    AlarmStatus.SCHEDULED,
+                    null,
+                    false,
+                    NoticeReminderSummary.NONE,
+                    null),
                 new NoticeAuthor(21L, "메이커스"),
                 null));
 
@@ -201,14 +207,15 @@ class AdminOfficialNoticeControllerTest {
                         AlarmStatus.COMPLETED,
                         3,
                         true,
-                        new NoticeReminderSummary(2, TIME.plusHours(3)))),
+                        new NoticeReminderSummary(2, TIME.plusHours(3)),
+                        2L)),
                 1));
     mvc.perform(get(BASE))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.notices[0].content").value("본문"))
         .andExpect(jsonPath("$.data.notices[0].targetCount").value(3))
         .andExpect(jsonPath("$.data.notices[0].editedAfterSend").value(true))
-        .andExpect(jsonPath("$.data.notices[0].readCount").value(nullValue()))
+        .andExpect(jsonPath("$.data.notices[0].readCount").value(2))
         .andExpect(jsonPath("$.data.notices[0].reminderCount").value(2))
         .andExpect(jsonPath("$.data.notices[0].lastRemindedAt").value("2030-01-01T13:00:00"));
   }
