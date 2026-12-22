@@ -197,6 +197,23 @@ class AdminOfficialNoticeControllerTest {
         .andExpect(jsonPath("$.data.createdBy.name").value("메이커스"))
         .andExpect(jsonPath("$.data.updatedBy").value(nullValue()));
 
+    when(service.getNotice(8L))
+        .thenReturn(
+            new NoticeDetailView(
+                new NoticeView(
+                    notice,
+                    alarm,
+                    AlarmStatus.COMPLETED,
+                    null,
+                    false,
+                    NoticeReminderSummary.NONE,
+                    5L),
+                null,
+                null));
+    mvc.perform(get(BASE + "/8"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.readCount").value(5));
+
     when(service.getNotices(null, null, 0, 20))
         .thenReturn(
             new NoticeListResult(

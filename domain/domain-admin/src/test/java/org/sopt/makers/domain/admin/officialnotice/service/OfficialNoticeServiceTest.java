@@ -513,19 +513,19 @@ class OfficialNoticeServiceTest {
 
     OfficialNoticeService.NoticeView edited =
         OfficialNoticeService.NoticeView.of(
-            editedLater, csv, NoticeReminderSummary.NONE, Map.of(), NOW);
+            editedLater, csv, NoticeReminderSummary.NONE, null, NOW);
     assertThat(edited.targetCount()).isEqualTo(3);
     assertThat(edited.editedAfterSend()).isTrue();
     assertThat(
             OfficialNoticeService.NoticeView.of(
-                    notEdited, csv, NoticeReminderSummary.NONE, Map.of(), NOW)
+                    notEdited, csv, NoticeReminderSummary.NONE, null, NOW)
                 .editedAfterSend())
         .isFalse();
 
     // 예약 시각 전이면 수정해도 발송 뒤 수정이 아니다. 전체 발송의 대상 인원은 null이다
     OfficialNoticeService.NoticeView waiting =
         OfficialNoticeService.NoticeView.of(
-            editedLater, reserved(NOW.plusHours(1)), NoticeReminderSummary.NONE, Map.of(), NOW);
+            editedLater, reserved(NOW.plusHours(1)), NoticeReminderSummary.NONE, null, NOW);
     assertThat(waiting.editedAfterSend()).isFalse();
     assertThat(waiting.targetCount()).isNull();
   }

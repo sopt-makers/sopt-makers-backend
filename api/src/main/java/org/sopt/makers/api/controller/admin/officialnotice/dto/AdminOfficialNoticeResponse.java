@@ -33,7 +33,9 @@ public sealed interface AdminOfficialNoticeResponse
       "첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt). 리마인드는 수정으로 보지 않는다";
   String READ_COUNT_DESCRIPTION =
       "확인 인원. 첫 발송이나 리마인드의 앱 알림함 알림을 하나라도 읽은 사용자 수."
-          + " 발송 전(SCHEDULED)·실패(FAILED)면 null. 전체 발송(ALL)도 세지만 분모 targetCount는 null";
+          + " 읽은 사람이 없으면 0, 발송 전(SCHEDULED)·실패(FAILED)면 null."
+          + " 알림함 등록에 실패한 발송의 수신자는 세지 못한다."
+          + " 전체 발송(ALL)도 세지만 분모 targetCount는 null";
   String REMINDER_COUNT_DESCRIPTION = "리마인드 발송 횟수";
   String LAST_REMINDED_AT_DESCRIPTION = "마지막 리마인드 시각. 리마인드가 없으면 null";
 

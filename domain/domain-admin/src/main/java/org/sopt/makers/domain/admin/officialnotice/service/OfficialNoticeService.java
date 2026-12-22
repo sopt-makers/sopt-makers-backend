@@ -185,7 +185,7 @@ public class OfficialNoticeService {
             .getOrDefault(noticeId, NoticeReminderSummary.NONE);
     Map<Long, Long> readCounts =
         countReaders(List.of(new OfficialNoticeWithAlarm(notice, alarm)), now);
-    NoticeView view = NoticeView.of(notice, alarm, reminders, readCounts, now);
+    NoticeView view = NoticeView.of(notice, alarm, reminders, readCounts.get(noticeId), now);
     Map<Long, NoticeAuthor> authors = findAuthors(notice.createdBy(), notice.updatedBy());
     return new NoticeDetailView(
         view, authorOf(authors, notice.createdBy()), authorOf(authors, notice.updatedBy()));
@@ -208,17 +208,22 @@ public class OfficialNoticeService {
                         row.notice(),
                         row.alarm(),
                         reminders.getOrDefault(row.notice().id(), NoticeReminderSummary.NONE),
-                        readCounts,
+                        readCounts.get(row.notice().id()),
                         now))
             .toList();
     return new NoticeListResult(notices, noticeRepositoryPort.count(generation, status, now));
   }
 
-  /** 확인 인원은 발송된 공지만 센다(발송 전·실패는 null로 주므로 읽지 않는다). 공지 ID들로 한 번에 읽는다. */
+  /** 발송된 공지의 확인 인원을 한 번에 읽는다. 읽은 사람이 없으면 0이고, 발송 전·실패한 공지는 결과에 없다. */
   private Map<Long, Long> countReaders(List<OfficialNoticeWithAlarm> rows, LocalDateTime now) {
     List<Long> sentNoticeIds =
         rows.stream().filter(row -> row.alarm().isSent(now)).map(row -> row.notice().id()).toList();
-    return sentNoticeIds.isEmpty() ? Map.of() : readCountPort.countReaders(sentNoticeIds);
+    if (sentNoticeIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, Long> readers = readCountPort.countReaders(sentNoticeIds);
+    return sentNoticeIds.stream()
+        .collect(Collectors.toMap(Function.identity(), id -> readers.getOrDefault(id, 0L)));
   }
 
   /**
@@ -533,8 +538,7 @@ public class OfficialNoticeService {
    * @param editedAfterSend 첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt). 즉시 발송도 intendedAt이 발송
    *     시각이다. 리마인드는 공지 행을 바꾸지 않으므로 수정으로 보지 않는다
    * @param reminders 리마인드 횟수와 마지막 리마인드 시각
-   * @param readCount 확인 인원. 첫 발송이나 리마인드의 알림함 행을 하나라도 읽은 사용자 수. 발송 전이거나 실패한 공지는 null. 전체 발송(ALL)도 센다
-   *     (분모 targetCount만 null)
+   * @param readCount 확인 인원. 발송 전이거나 실패한 공지는 null
    */
   public record NoticeView(
       OfficialNotice notice,
@@ -547,13 +551,12 @@ public class OfficialNoticeService {
 
     /**
      * @param alarm 공지의 첫 발송
-     * @param readCounts 공지 ID별 확인 인원. 발송된 공지가 여기 없으면 0명이다
      */
     static NoticeView of(
         OfficialNotice notice,
         Alarm alarm,
         NoticeReminderSummary reminders,
-        Map<Long, Long> readCounts,
+        Long readCount,
         LocalDateTime now) {
       return new NoticeView(
           notice,
@@ -562,7 +565,7 @@ public class OfficialNoticeService {
           targetCountOf(alarm.target()),
           isEditedAfterSend(notice, alarm, now),
           reminders,
-          alarm.isSent(now) ? readCounts.getOrDefault(notice.id(), 0L) : null);
+          readCount);
     }
 
     private static Integer targetCountOf(AlarmTarget target) {
