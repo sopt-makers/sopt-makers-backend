@@ -52,6 +52,7 @@ import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNoticeWithAlarm;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
+import org.sopt.makers.domain.admin.officialnotice.port.OfficialNoticeReadCountPort;
 import org.sopt.makers.domain.admin.officialnotice.port.OfficialNoticeRepositoryPort;
 import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeService.CreateNoticeCommand;
 import org.sopt.makers.domain.admin.officialnotice.service.OfficialNoticeService.UpdateNoticeCommand;
@@ -73,6 +74,7 @@ class OfficialNoticeServiceTest {
   private final AlarmScheduleSenderPort scheduleSender = mock(AlarmScheduleSenderPort.class);
   private final AlarmScheduleDeleterPort scheduleDeleter = mock(AlarmScheduleDeleterPort.class);
   private final AdminAccountRepositoryPort adminPort = mock(AdminAccountRepositoryPort.class);
+  private final OfficialNoticeReadCountPort readCountPort = mock(OfficialNoticeReadCountPort.class);
   private final OfficialNoticeService service =
       new OfficialNoticeService(
           noticePort,
@@ -83,6 +85,7 @@ class OfficialNoticeServiceTest {
           scheduleSender,
           scheduleDeleter,
           adminPort,
+          readCountPort,
           Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE),
           CURRENT_GENERATION);
 
@@ -509,18 +512,20 @@ class OfficialNoticeServiceTest {
             null);
 
     OfficialNoticeService.NoticeView edited =
-        OfficialNoticeService.NoticeView.of(editedLater, csv, NoticeReminderSummary.NONE, NOW);
+        OfficialNoticeService.NoticeView.of(
+            editedLater, csv, NoticeReminderSummary.NONE, null, NOW);
     assertThat(edited.targetCount()).isEqualTo(3);
     assertThat(edited.editedAfterSend()).isTrue();
     assertThat(
-            OfficialNoticeService.NoticeView.of(notEdited, csv, NoticeReminderSummary.NONE, NOW)
+            OfficialNoticeService.NoticeView.of(
+                    notEdited, csv, NoticeReminderSummary.NONE, null, NOW)
                 .editedAfterSend())
         .isFalse();
 
     // 예약 시각 전이면 수정해도 발송 뒤 수정이 아니다. 전체 발송의 대상 인원은 null이다
     OfficialNoticeService.NoticeView waiting =
         OfficialNoticeService.NoticeView.of(
-            editedLater, reserved(NOW.plusHours(1)), NoticeReminderSummary.NONE, NOW);
+            editedLater, reserved(NOW.plusHours(1)), NoticeReminderSummary.NONE, null, NOW);
     assertThat(waiting.editedAfterSend()).isFalse();
     assertThat(waiting.targetCount()).isNull();
   }
@@ -740,6 +745,58 @@ class OfficialNoticeServiceTest {
     when(alarmPort.findReminderSummaries(List.of(NOTICE_ID)))
         .thenReturn(Map.of(NOTICE_ID, summary));
     assertThat(service.getNotice(NOTICE_ID).view().reminders()).isEqualTo(summary);
+  }
+
+  @Test
+  @DisplayName("확인 인원은 발송된 공지만 한 번에 집계하고, 읽은 사람이 없으면 0, 발송 전·실패는 null이다")
+  void viewsReadCounts() {
+    Alarm sent = reserved(NOW.minusHours(1));
+    Alarm waiting = reserved(NOW.plusHours(1));
+    Alarm failed = reserved(NOW.minusHours(1)).fail();
+    when(noticePort.findAllWithAlarm(null, null, NOW, 0, 20))
+        .thenReturn(
+            List.of(
+                new OfficialNoticeWithAlarm(noticeWithId(NOTICE_ID), sent),
+                new OfficialNoticeWithAlarm(noticeWithId(NOTICE_ID + 1), sent),
+                new OfficialNoticeWithAlarm(noticeWithId(NOTICE_ID + 2), waiting),
+                new OfficialNoticeWithAlarm(noticeWithId(NOTICE_ID + 3), failed)));
+    when(readCountPort.countReaders(List.of(NOTICE_ID, NOTICE_ID + 1)))
+        .thenReturn(Map.of(NOTICE_ID, 3L));
+
+    List<OfficialNoticeService.NoticeView> views = service.getNotices(null, null, 0, 20).notices();
+
+    assertThat(views)
+        .extracting(OfficialNoticeService.NoticeView::readCount)
+        .containsExactly(3L, 0L, null, null);
+    verify(readCountPort).countReaders(List.of(NOTICE_ID, NOTICE_ID + 1));
+
+    givenNoticeAndAlarm(sent);
+    when(readCountPort.countReaders(List.of(NOTICE_ID))).thenReturn(Map.of(NOTICE_ID, 1L));
+    assertThat(service.getNotice(NOTICE_ID).view().readCount()).isEqualTo(1L);
+  }
+
+  @Test
+  @DisplayName("발송된 공지가 없으면 확인 인원을 읽지 않는다")
+  void skipsReadCountsBeforeSend() {
+    givenNoticeAndAlarm(reserved(NOW.plusHours(1)));
+
+    assertThat(service.getNotice(NOTICE_ID).view().readCount()).isNull();
+    verifyNoInteractions(readCountPort);
+  }
+
+  private static OfficialNotice noticeWithId(long id) {
+    return new OfficialNotice(
+        id,
+        "제목",
+        "본문",
+        AlarmLinkType.NONE,
+        null,
+        List.of(),
+        null,
+        NOW.minusDays(1),
+        NOW.minusDays(1),
+        null,
+        null);
   }
 
   private void givenNoticeAndAlarm(Alarm alarm) {

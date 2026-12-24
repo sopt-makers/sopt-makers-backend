@@ -36,6 +36,7 @@ import org.sopt.makers.domain.admin.officialnotice.OfficialNotice;
 import org.sopt.makers.domain.admin.officialnotice.OfficialNoticeWithAlarm;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeException;
 import org.sopt.makers.domain.admin.officialnotice.exception.OfficialNoticeFailure;
+import org.sopt.makers.domain.admin.officialnotice.port.OfficialNoticeReadCountPort;
 import org.sopt.makers.domain.admin.officialnotice.port.OfficialNoticeRepositoryPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -90,6 +91,7 @@ public class OfficialNoticeService {
   private final AlarmScheduleSenderPort alarmScheduleSenderPort;
   private final AlarmScheduleDeleterPort alarmScheduleDeleterPort;
   private final AdminAccountRepositoryPort adminAccountRepositoryPort;
+  private final OfficialNoticeReadCountPort readCountPort;
   private final Clock clock;
   private final int currentGeneration;
 
@@ -102,6 +104,7 @@ public class OfficialNoticeService {
       AlarmScheduleSenderPort alarmScheduleSenderPort,
       AlarmScheduleDeleterPort alarmScheduleDeleterPort,
       AdminAccountRepositoryPort adminAccountRepositoryPort,
+      OfficialNoticeReadCountPort readCountPort,
       Clock clock,
       @Value("${sopt.current.generation}") int currentGeneration) {
     this.noticeRepositoryPort = noticeRepositoryPort;
@@ -112,6 +115,7 @@ public class OfficialNoticeService {
     this.alarmScheduleSenderPort = alarmScheduleSenderPort;
     this.alarmScheduleDeleterPort = alarmScheduleDeleterPort;
     this.adminAccountRepositoryPort = adminAccountRepositoryPort;
+    this.readCountPort = readCountPort;
     this.clock = clock;
     this.currentGeneration = currentGeneration;
   }
@@ -172,13 +176,16 @@ public class OfficialNoticeService {
    */
   public NoticeDetailView getNotice(long noticeId) {
     OfficialNotice notice = findNotice(noticeId);
-    // 발송 정보가 없으면(404) 리마인드 집계를 읽지 않는다.
+    // 발송 정보가 없으면(404) 리마인드·확인 집계를 읽지 않는다.
     Alarm alarm = findAlarm(noticeId);
+    LocalDateTime now = LocalDateTime.now(clock);
     NoticeReminderSummary reminders =
         alarmRepositoryPort
             .findReminderSummaries(List.of(noticeId))
             .getOrDefault(noticeId, NoticeReminderSummary.NONE);
-    NoticeView view = NoticeView.of(notice, alarm, reminders, LocalDateTime.now(clock));
+    Map<Long, Long> readCounts =
+        countReaders(List.of(new OfficialNoticeWithAlarm(notice, alarm)), now);
+    NoticeView view = NoticeView.of(notice, alarm, reminders, readCounts.get(noticeId), now);
     Map<Long, NoticeAuthor> authors = findAuthors(notice.createdBy(), notice.updatedBy());
     return new NoticeDetailView(
         view, authorOf(authors, notice.createdBy()), authorOf(authors, notice.updatedBy()));
@@ -192,6 +199,7 @@ public class OfficialNoticeService {
     Map<Long, NoticeReminderSummary> reminders =
         alarmRepositoryPort.findReminderSummaries(
             rows.stream().map(row -> row.notice().id()).toList());
+    Map<Long, Long> readCounts = countReaders(rows, now);
     List<NoticeView> notices =
         rows.stream()
             .map(
@@ -200,9 +208,22 @@ public class OfficialNoticeService {
                         row.notice(),
                         row.alarm(),
                         reminders.getOrDefault(row.notice().id(), NoticeReminderSummary.NONE),
+                        readCounts.get(row.notice().id()),
                         now))
             .toList();
     return new NoticeListResult(notices, noticeRepositoryPort.count(generation, status, now));
+  }
+
+  /** 발송된 공지의 확인 인원을 한 번에 읽는다. 읽은 사람이 없으면 0이고, 발송 전·실패한 공지는 결과에 없다. */
+  private Map<Long, Long> countReaders(List<OfficialNoticeWithAlarm> rows, LocalDateTime now) {
+    List<Long> sentNoticeIds =
+        rows.stream().filter(row -> row.alarm().isSent(now)).map(row -> row.notice().id()).toList();
+    if (sentNoticeIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, Long> readers = readCountPort.countReaders(sentNoticeIds);
+    return sentNoticeIds.stream()
+        .collect(Collectors.toMap(Function.identity(), id -> readers.getOrDefault(id, 0L)));
   }
 
   /**
@@ -517,6 +538,7 @@ public class OfficialNoticeService {
    * @param editedAfterSend 첫 발송이 나간 뒤 공지 내용을 수정했는지(updatedAt > intendedAt). 즉시 발송도 intendedAt이 발송
    *     시각이다. 리마인드는 공지 행을 바꾸지 않으므로 수정으로 보지 않는다
    * @param reminders 리마인드 횟수와 마지막 리마인드 시각
+   * @param readCount 확인 인원. 발송 전이거나 실패한 공지는 null
    */
   public record NoticeView(
       OfficialNotice notice,
@@ -524,20 +546,26 @@ public class OfficialNoticeService {
       AlarmStatus status,
       Integer targetCount,
       boolean editedAfterSend,
-      NoticeReminderSummary reminders) {
+      NoticeReminderSummary reminders,
+      Long readCount) {
 
     /**
      * @param alarm 공지의 첫 발송
      */
     static NoticeView of(
-        OfficialNotice notice, Alarm alarm, NoticeReminderSummary reminders, LocalDateTime now) {
+        OfficialNotice notice,
+        Alarm alarm,
+        NoticeReminderSummary reminders,
+        Long readCount,
+        LocalDateTime now) {
       return new NoticeView(
           notice,
           alarm,
           alarm.statusAt(now),
           targetCountOf(alarm.target()),
           isEditedAfterSend(notice, alarm, now),
-          reminders);
+          reminders,
+          readCount);
     }
 
     private static Integer targetCountOf(AlarmTarget target) {
