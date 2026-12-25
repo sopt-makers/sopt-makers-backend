@@ -17,6 +17,7 @@ public enum SopmodamFailure implements FailureCode {
   ANSWER_TOO_LONG(400, "답변 글자수가 초과되었습니다."),
   ANSWER_BLANK(400, "답변 내용을 입력해주세요."),
   INVALID_SCHEDULE_ORDER(400, "일정은 투표 시작 < 투표 마감 < 답변 마감 순서여야 합니다."),
+  INVALID_REVEAL_END_AT(400, "답변 공개 마감은 답변 마감보다 늦어야 합니다."),
   VOTE_START_AT_LOCKED(400, "투표가 시작된 회차는 투표 시작 시각을 변경할 수 없습니다."),
   VOTE_END_AT_LOCKED(400, "투표가 종료된 회차는 투표 마감 시각을 변경할 수 없습니다."),
   QUESTION_NOT_EDITABLE(400, "투표가 시작된 회차의 질문은 변경할 수 없습니다."),

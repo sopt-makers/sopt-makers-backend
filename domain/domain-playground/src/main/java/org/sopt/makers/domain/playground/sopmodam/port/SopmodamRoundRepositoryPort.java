@@ -29,7 +29,8 @@ public interface SopmodamRoundRepositoryPort {
       String eventName,
       LocalDateTime voteStartAt,
       LocalDateTime voteEndAt,
-      LocalDateTime answerEndAt);
+      LocalDateTime answerEndAt,
+      LocalDateTime revealEndAt);
 
   void updateSelectedQuestion(Long roundId, Long questionId);
 

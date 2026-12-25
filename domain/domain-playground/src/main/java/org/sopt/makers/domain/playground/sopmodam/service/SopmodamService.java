@@ -57,6 +57,9 @@ public class SopmodamService {
       return Optional.empty();
     }
     SopmodamRound round = currentRound.get();
+    if (round.isRevealEnded(now)) {
+      return Optional.empty();
+    }
     SopmodamPhase phase = round.phaseAt(now);
 
     Optional<SopmodamCardType> cardType =
@@ -104,13 +107,16 @@ public class SopmodamService {
   }
 
   @Transactional
-  public SopmodamAnswerList getAnswers(Long roundId) {
+  public Optional<SopmodamAnswerList> getAnswers(Long roundId) {
     LocalDateTime now = now();
     SopmodamRound round = reader.getRound(roundId);
     if (round.phaseAt(now) != SopmodamPhase.REVEALED) {
       throw new SopmodamException(NOT_REVEALED);
     }
-    return reader.getAnswerList(finalQuestionSelector.selectIfAbsent(round, now));
+    if (round.isRevealEnded(now)) {
+      return Optional.empty();
+    }
+    return Optional.of(reader.getAnswerList(finalQuestionSelector.selectIfAbsent(round, now)));
   }
 
   @Transactional

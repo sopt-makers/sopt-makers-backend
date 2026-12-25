@@ -48,6 +48,7 @@ class SopmodamRequestTest {
             VOTE_START_AT,
             VOTE_END_AT,
             ANSWER_END_AT,
+            null,
             List.of(" 질문 1", "질문 2 "));
 
     assertThat(request.eventName()).isEqualTo("SOPT 첫 협업");
@@ -59,7 +60,7 @@ class SopmodamRequestTest {
   void roundCreateNeedsTwoQuestions() {
     SopmodamRoundCreateRequest request =
         new SopmodamRoundCreateRequest(
-            37, "SOPT 첫 협업", VOTE_START_AT, VOTE_END_AT, ANSWER_END_AT, List.of("질문 1"));
+            37, "SOPT 첫 협업", VOTE_START_AT, VOTE_END_AT, ANSWER_END_AT, null, List.of("질문 1"));
 
     assertThat(validator.validate(request))
         .extracting(ConstraintViolation::getMessage)
@@ -71,8 +72,30 @@ class SopmodamRequestTest {
   void roundUpdateIsStripped() {
     SopmodamRoundUpdateRequest request =
         new SopmodamRoundUpdateRequest(
-            37, " SOPT 첫 협업 ", VOTE_START_AT, VOTE_END_AT, ANSWER_END_AT);
+            37, " SOPT 첫 협업 ", VOTE_START_AT, VOTE_END_AT, ANSWER_END_AT, null);
 
     assertThat(request.eventName()).isEqualTo("SOPT 첫 협업");
+  }
+
+  @Test
+  @DisplayName("답변 공개 마감은 선택값이고, 입력하면 명령으로 그대로 전달한다")
+  void revealEndAtIsOptional() {
+    LocalDateTime revealEndAt = ANSWER_END_AT.plusDays(15);
+    SopmodamRoundCreateRequest withoutRevealEnd =
+        new SopmodamRoundCreateRequest(
+            37,
+            "SOPT 첫 협업",
+            VOTE_START_AT,
+            VOTE_END_AT,
+            ANSWER_END_AT,
+            null,
+            List.of("질문 1", "질문 2"));
+    SopmodamRoundUpdateRequest withRevealEnd =
+        new SopmodamRoundUpdateRequest(
+            37, "SOPT 첫 협업", VOTE_START_AT, VOTE_END_AT, ANSWER_END_AT, revealEndAt);
+
+    assertThat(validator.validate(withoutRevealEnd)).isEmpty();
+    assertThat(withoutRevealEnd.toCommand().revealEndAt()).isNull();
+    assertThat(withRevealEnd.toCommand().revealEndAt()).isEqualTo(revealEndAt);
   }
 }

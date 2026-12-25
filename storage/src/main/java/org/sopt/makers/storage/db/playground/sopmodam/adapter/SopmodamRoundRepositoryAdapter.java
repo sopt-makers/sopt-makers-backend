@@ -68,8 +68,10 @@ public class SopmodamRoundRepositoryAdapter implements SopmodamRoundRepositoryPo
       String eventName,
       LocalDateTime voteStartAt,
       LocalDateTime voteEndAt,
-      LocalDateTime answerEndAt) {
-    getEntity(roundId).update(generation, eventName, voteStartAt, voteEndAt, answerEndAt);
+      LocalDateTime answerEndAt,
+      LocalDateTime revealEndAt) {
+    getEntity(roundId)
+        .update(generation, eventName, voteStartAt, voteEndAt, answerEndAt, revealEndAt);
   }
 
   @Override

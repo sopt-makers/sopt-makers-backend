@@ -1,5 +1,6 @@
 package org.sopt.makers.domain.playground.sopmodam.service;
 
+import static org.sopt.makers.domain.playground.sopmodam.exception.SopmodamFailure.INVALID_REVEAL_END_AT;
 import static org.sopt.makers.domain.playground.sopmodam.exception.SopmodamFailure.INVALID_SCHEDULE_ORDER;
 import static org.sopt.makers.domain.playground.sopmodam.exception.SopmodamFailure.NOT_ANSWERED_TARGET_OUT_OF_PERIOD;
 import static org.sopt.makers.domain.playground.sopmodam.exception.SopmodamFailure.NOT_ANSWERING_PERIOD;
@@ -22,6 +23,12 @@ public class SopmodamRoundPolicy {
       LocalDateTime voteStartAt, LocalDateTime voteEndAt, LocalDateTime answerEndAt) {
     if (!voteStartAt.isBefore(voteEndAt) || !voteEndAt.isBefore(answerEndAt)) {
       throw new SopmodamException(INVALID_SCHEDULE_ORDER);
+    }
+  }
+
+  public void validateRevealEnd(LocalDateTime answerEndAt, LocalDateTime revealEndAt) {
+    if (revealEndAt != null && !answerEndAt.isBefore(revealEndAt)) {
+      throw new SopmodamException(INVALID_REVEAL_END_AT);
     }
   }
 

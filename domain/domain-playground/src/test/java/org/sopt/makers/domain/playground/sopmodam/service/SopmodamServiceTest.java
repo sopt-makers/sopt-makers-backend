@@ -370,6 +370,29 @@ class SopmodamServiceTest {
     }
 
     @Test
+    @DisplayName("답변 공개 마감 시각 정각부터 카드가 없고 사용자를 조회하지 않는다")
+    void 공개_마감이_지나면_카드_없음() {
+      givenCurrentRound(revealEndingAt(revealedRound(), TODAY.atTime(9, 0)));
+
+      assertThat(sopmodamService.getCurrentCard(USER_ID)).isEmpty();
+      verifyNoInteractions(userPort, questionPort, votePort, answerPort);
+    }
+
+    @Test
+    @DisplayName("답변 공개 마감 직전에는 공개 카드를 보여준다")
+    void 공개_마감_직전이면_공개_카드() {
+      SopmodamQuestion finalQuestion = question(1L, "질문 1", 5);
+      givenCurrentRound(
+          revealEndingAt(selected(revealedRound(), finalQuestion), TODAY.atTime(9, 0, 1)));
+      givenQuestionInRound(finalQuestion);
+      givenUser(activeOb());
+
+      SopmodamCurrentCard card = sopmodamService.getCurrentCard(USER_ID).orElseThrow();
+
+      assertThat(card.cardType()).isEqualTo(SopmodamCardType.REVEALED);
+    }
+
+    @Test
     @DisplayName("투표 중인 회차의 명예기수는 카드가 없고 투표·질문을 조회하지 않는다")
     void 투표_중_명예기수는_카드_없음() {
       givenCurrentRound(votingRound());
@@ -953,13 +976,34 @@ class SopmodamServiceTest {
     }
 
     @Test
+    @DisplayName("답변 공개 마감 시각 정각부터 빈 결과이고 최종 질문 선정·답변·작성자를 조회하지 않는다")
+    void 공개_마감이_지나면_빈_결과() {
+      givenRound(revealEndingAt(revealedRound(), TODAY.atTime(9, 0)));
+
+      assertThat(sopmodamService.getAnswers(ROUND_ID)).isEmpty();
+      verifyNoInteractions(questionPort, answerPort, userPort);
+      verify(roundPort, never()).selectQuestionIfAbsent(anyLong(), anyLong());
+    }
+
+    @Test
+    @DisplayName("답변 공개 마감 직전이면 답변 목록을 돌려준다")
+    void 공개_마감_직전이면_목록() {
+      SopmodamQuestion selectedQuestion = question(10L, "선정된 질문", 0);
+      givenRound(
+          revealEndingAt(selected(revealedRound(), selectedQuestion), TODAY.atTime(9, 0, 1)));
+      givenQuestionInRound(selectedQuestion);
+
+      assertThat(sopmodamService.getAnswers(ROUND_ID)).isPresent();
+    }
+
+    @Test
     @DisplayName("질문의 isSelected 가 false 여도 회차에 저장된 질문 ID로 조회한다")
     void 회차_선정값_조회() {
       SopmodamQuestion selectedQuestion = question(10L, "선정된 질문", 0);
       givenRound(selected(revealedRound(), selectedQuestion));
       givenQuestionInRound(selectedQuestion);
 
-      SopmodamAnswerList result = sopmodamService.getAnswers(ROUND_ID);
+      SopmodamAnswerList result = sopmodamService.getAnswers(ROUND_ID).orElseThrow();
 
       assertThat(result.question()).isEqualTo(selectedQuestion);
       assertThat(result.answers()).isEmpty();
@@ -980,7 +1024,7 @@ class SopmodamServiceTest {
       when(userPort.getWriters(List.of(100L, 200L)))
           .thenReturn(Map.of(100L, writer100, 200L, writer200));
 
-      SopmodamAnswerList result = sopmodamService.getAnswers(ROUND_ID);
+      SopmodamAnswerList result = sopmodamService.getAnswers(ROUND_ID).orElseThrow();
 
       assertThat(result.roundId()).isEqualTo(ROUND_ID);
       assertThat(result.eventName()).isEqualTo("SOPT 첫 협업");
@@ -1175,7 +1219,8 @@ class SopmodamServiceTest {
         voteStart.atStartOfDay(),
         voteEnd.atStartOfDay(),
         null,
-        answerEnd.atStartOfDay());
+        answerEnd.atStartOfDay(),
+        null);
   }
 
   private static SopmodamRound selected(SopmodamRound round, SopmodamQuestion question) {
@@ -1186,7 +1231,20 @@ class SopmodamServiceTest {
         round.voteStartAt(),
         round.voteEndAt(),
         question.id(),
-        round.answerEndAt());
+        round.answerEndAt(),
+        round.revealEndAt());
+  }
+
+  private static SopmodamRound revealEndingAt(SopmodamRound round, LocalDateTime revealEndAt) {
+    return new SopmodamRound(
+        round.id(),
+        round.generation(),
+        round.eventName(),
+        round.voteStartAt(),
+        round.voteEndAt(),
+        round.selectedQuestionId(),
+        round.answerEndAt(),
+        revealEndAt);
   }
 
   private static SopmodamQuestion question(Long id, String content, int voteCount) {

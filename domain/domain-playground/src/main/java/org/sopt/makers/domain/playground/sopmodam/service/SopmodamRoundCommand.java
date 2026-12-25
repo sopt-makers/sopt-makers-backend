@@ -7,4 +7,5 @@ public record SopmodamRoundCommand(
     String eventName,
     LocalDateTime voteStartAt,
     LocalDateTime voteEndAt,
-    LocalDateTime answerEndAt) {}
+    LocalDateTime answerEndAt,
+    LocalDateTime revealEndAt) {}

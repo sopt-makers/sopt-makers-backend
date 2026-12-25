@@ -87,7 +87,8 @@ class SopmodamAdminServiceTest {
                   "SOPT 첫 협업",
                   command.voteStartAt(),
                   command.voteEndAt(),
-                  command.answerEndAt()));
+                  command.answerEndAt(),
+                  null));
       verify(questionPort)
           .saveAll(
               List.of(
@@ -101,7 +102,12 @@ class SopmodamAdminServiceTest {
       LocalDateTime voteStartAt = TODAY.plusDays(1).atStartOfDay();
       SopmodamRoundCommand command =
           new SopmodamRoundCommand(
-              ROUND_GENERATION, "SOPT 첫 협업", voteStartAt, voteStartAt, voteStartAt.plusDays(26));
+              ROUND_GENERATION,
+              "SOPT 첫 협업",
+              voteStartAt,
+              voteStartAt,
+              voteStartAt.plusDays(26),
+              null);
 
       assertFailure(
           () -> adminService.createRound(command, List.of("질문 A", "질문 B")),
@@ -120,6 +126,94 @@ class SopmodamAdminServiceTest {
           () -> adminService.createRound(command, List.of("질문 A", "질문 B")),
           SopmodamFailure.OVERLAPPING_ROUND);
       verify(roundPort, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("답변 공개 마감을 함께 저장한다")
+    void 공개_마감_저장() {
+      LocalDateTime revealEndAt = TODAY.plusDays(40).atStartOfDay();
+      SopmodamRoundCommand command = command(TODAY.plusDays(1), revealEndAt);
+      when(roundPort.save(any())).thenReturn(roundStartingIn(1));
+
+      adminService.createRound(command, List.of("질문 A", "질문 B"));
+
+      verify(roundPort)
+          .save(
+              SopmodamRound.create(
+                  ROUND_GENERATION,
+                  "SOPT 첫 협업",
+                  command.voteStartAt(),
+                  command.voteEndAt(),
+                  command.answerEndAt(),
+                  revealEndAt));
+    }
+
+    @Test
+    @DisplayName("답변 공개 마감이 답변 마감보다 늦지 않으면 400 이고 저장하지 않는다")
+    void 공개_마감이_답변_마감보다_늦지_않으면_400() {
+      SopmodamRoundCommand command =
+          command(TODAY.plusDays(1), TODAY.plusDays(1).atStartOfDay().plusDays(26));
+
+      assertFailure(
+          () -> adminService.createRound(command, List.of("질문 A", "질문 B")),
+          SopmodamFailure.INVALID_REVEAL_END_AT);
+      verify(roundPort, never()).save(any());
+    }
+  }
+
+  @Nested
+  @DisplayName("회차 수정")
+  class UpdateRound {
+
+    @Test
+    @DisplayName("답변 공개 마감을 보내지 않으면 null 로 덮어써 공개 마감을 지운다")
+    void 공개_마감_미입력이면_지운다() {
+      SopmodamRound round = revealEndingAt(revealedRound(), TODAY.plusDays(5).atStartOfDay());
+      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(round));
+
+      adminService.updateRound(ROUND_ID, commandOf(round, null));
+
+      verify(roundPort)
+          .update(
+              ROUND_ID,
+              round.generation(),
+              round.eventName(),
+              round.voteStartAt(),
+              round.voteEndAt(),
+              round.answerEndAt(),
+              null);
+    }
+
+    @Test
+    @DisplayName("공개 마감이 지난 회차도 공개 마감을 다시 늦출 수 있다")
+    void 공개_마감이_지난_회차도_수정_가능() {
+      SopmodamRound round = revealEndingAt(revealedRound(), TODAY.atStartOfDay());
+      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(round));
+      LocalDateTime reopenedUntil = TODAY.plusDays(7).atStartOfDay();
+
+      adminService.updateRound(ROUND_ID, commandOf(round, reopenedUntil));
+
+      verify(roundPort)
+          .update(
+              ROUND_ID,
+              round.generation(),
+              round.eventName(),
+              round.voteStartAt(),
+              round.voteEndAt(),
+              round.answerEndAt(),
+              reopenedUntil);
+    }
+
+    @Test
+    @DisplayName("답변 공개 마감이 답변 마감보다 늦지 않으면 400 이고 수정하지 않는다")
+    void 공개_마감이_답변_마감보다_늦지_않으면_400() {
+      SopmodamRound round = revealedRound();
+      when(roundPort.findById(ROUND_ID)).thenReturn(Optional.of(round));
+
+      assertFailure(
+          () -> adminService.updateRound(ROUND_ID, commandOf(round, round.answerEndAt())),
+          SopmodamFailure.INVALID_REVEAL_END_AT);
+      verify(roundPort, never()).update(anyLong(), any(), any(), any(), any(), any(), any());
     }
   }
 
@@ -500,13 +594,28 @@ class SopmodamAdminServiceTest {
   }
 
   private static SopmodamRoundCommand command(LocalDate voteStartDate) {
+    return command(voteStartDate, null);
+  }
+
+  private static SopmodamRoundCommand command(LocalDate voteStartDate, LocalDateTime revealEndAt) {
     LocalDateTime voteStartAt = voteStartDate.atStartOfDay();
     return new SopmodamRoundCommand(
         ROUND_GENERATION,
         "SOPT 첫 협업",
         voteStartAt,
         voteStartAt.plusDays(5),
-        voteStartAt.plusDays(26));
+        voteStartAt.plusDays(26),
+        revealEndAt);
+  }
+
+  private static SopmodamRoundCommand commandOf(SopmodamRound round, LocalDateTime revealEndAt) {
+    return new SopmodamRoundCommand(
+        round.generation(),
+        round.eventName(),
+        round.voteStartAt(),
+        round.voteEndAt(),
+        round.answerEndAt(),
+        revealEndAt);
   }
 
   // 오늘로부터 days 일 뒤 00:00 에 투표가 시작되는 회차. 0 이면 오늘 00:00 에 이미 시작됐다
@@ -519,7 +628,8 @@ class SopmodamAdminServiceTest {
         voteStartAt,
         voteStartAt.plusDays(5),
         null,
-        voteStartAt.plusDays(26));
+        voteStartAt.plusDays(26),
+        null);
   }
 
   private static SopmodamRound answeringRound() {
@@ -531,7 +641,8 @@ class SopmodamAdminServiceTest {
         voteStartAt,
         TODAY.minusDays(1).atStartOfDay(),
         null,
-        TODAY.plusDays(10).atStartOfDay());
+        TODAY.plusDays(10).atStartOfDay(),
+        null);
   }
 
   private static SopmodamRound revealedRound() {
@@ -542,7 +653,8 @@ class SopmodamAdminServiceTest {
         TODAY.minusDays(30).atStartOfDay(),
         TODAY.minusDays(20).atStartOfDay(),
         null,
-        TODAY.minusDays(1).atStartOfDay());
+        TODAY.minusDays(1).atStartOfDay(),
+        null);
   }
 
   private static SopmodamRound selected(SopmodamRound round, Long questionId) {
@@ -553,7 +665,20 @@ class SopmodamAdminServiceTest {
         round.voteStartAt(),
         round.voteEndAt(),
         questionId,
-        round.answerEndAt());
+        round.answerEndAt(),
+        round.revealEndAt());
+  }
+
+  private static SopmodamRound revealEndingAt(SopmodamRound round, LocalDateTime revealEndAt) {
+    return new SopmodamRound(
+        round.id(),
+        round.generation(),
+        round.eventName(),
+        round.voteStartAt(),
+        round.voteEndAt(),
+        round.selectedQuestionId(),
+        round.answerEndAt(),
+        revealEndAt);
   }
 
   private static SopmodamQuestion question(Long id, SopmodamRound round, String content) {
