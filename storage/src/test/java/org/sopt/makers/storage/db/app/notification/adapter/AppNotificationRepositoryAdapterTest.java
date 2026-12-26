@@ -103,6 +103,40 @@ class AppNotificationRepositoryAdapterTest {
     assertThat(adapter.findOfficialNoticeRecipientStatuses(NOTICE_ID)).isEmpty();
   }
 
+  @Test
+  @DisplayName("공지를 읽은 유저를 한 번씩만 세고 확인 멤버 조회의 읽은 인원과 같다")
+  void countsEachReadMemberOnce() {
+    adapter.saveAll(
+        List.of(
+            notification(1L, "n1", OFFICIAL_NOTICE, NOTICE_ID, true),
+            notification(1L, "n2", OFFICIAL_NOTICE, NOTICE_ID, true),
+            notification(1L, "n3", OFFICIAL_NOTICE, NOTICE_ID, false),
+            notification(2L, "n1", OFFICIAL_NOTICE, NOTICE_ID, true),
+            notification(7L, "n1", OFFICIAL_NOTICE, NOTICE_ID, true),
+            notification(3L, "n1", OFFICIAL_NOTICE, NOTICE_ID, false),
+            notification(4L, "n4", OFFICIAL_NOTICE, OTHER_NOTICE_ID, true),
+            notification(5L, "n5", NOTICE, NOTICE_ID, true),
+            notification(6L, "n6", OFFICIAL_NOTICE, null, true)));
+
+    long readCount = adapter.countOfficialNoticeReadMembers(NOTICE_ID);
+
+    assertThat(readCount)
+        .isEqualTo(3L)
+        .isEqualTo(
+            adapter.findOfficialNoticeRecipientStatuses(NOTICE_ID).stream()
+                .filter(NoticeRecipientStatus::hasRead)
+                .count());
+  }
+
+  @Test
+  @DisplayName("읽은 유저가 없거나 알림 기록이 없으면 확인 인원은 0이다")
+  void countsZeroWhenNobodyRead() {
+    adapter.saveAll(List.of(notification(1L, "n1", OFFICIAL_NOTICE, NOTICE_ID, false)));
+
+    assertThat(adapter.countOfficialNoticeReadMembers(NOTICE_ID)).isZero();
+    assertThat(adapter.countOfficialNoticeReadMembers(OTHER_NOTICE_ID)).isZero();
+  }
+
   private Notification notification(
       Long userId,
       String notificationId,
