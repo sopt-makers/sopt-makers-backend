@@ -54,6 +54,10 @@ public class OfficialNoticeMemberService {
         membersByRead.get(false).stream().sorted(order).toList());
   }
 
+  public long getReadCount(Long noticeId) {
+    return notificationRepositoryPort.countOfficialNoticeReadMembers(noticeId);
+  }
+
   private Comparator<Member> memberOrder(Long userId) {
     return Comparator.<Member, Boolean>comparing(member -> !Objects.equals(member.userId(), userId))
         .thenComparing(member -> !startsWithHangul(member.name()))

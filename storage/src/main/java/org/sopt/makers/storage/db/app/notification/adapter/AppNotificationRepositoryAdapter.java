@@ -55,6 +55,12 @@ public class AppNotificationRepositoryAdapter implements NotificationRepositoryP
   }
 
   @Override
+  public long countOfficialNoticeReadMembers(Long noticeId) {
+    return appNotificationJpaRepository.countNoticeReadMembers(
+        noticeId, NotificationCategory.OFFICIAL_NOTICE);
+  }
+
+  @Override
   @Transactional
   public void saveAll(List<Notification> notifications) {
     appNotificationJpaRepository.saveAll(
