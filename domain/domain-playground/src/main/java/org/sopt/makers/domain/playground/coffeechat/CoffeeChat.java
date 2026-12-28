@@ -22,6 +22,16 @@ public record CoffeeChat(
     LocalDateTime createdAt,
     LocalDateTime updatedAt) {
 
+  private static final int NEW_PERIOD_DAYS = 30;
+
+  public boolean isMine(Long userId) {
+    return memberId.equals(userId);
+  }
+
+  public boolean isNew(LocalDateTime now) {
+    return isCoffeeChatActivate && now.isBefore(createdAt.plusDays(NEW_PERIOD_DAYS));
+  }
+
   public CoffeeChat withActive(boolean active) {
     return new CoffeeChat(
         id,
