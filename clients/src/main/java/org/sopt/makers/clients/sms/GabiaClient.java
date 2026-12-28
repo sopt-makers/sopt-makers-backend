@@ -58,6 +58,8 @@ class GabiaClient {
             response.code(),
             response.message());
 
+      } catch (SmsException e) {
+        throw e;
       } catch (Exception e) {
         log.error(
             "SMS 발송 오류, 재시도 {}/{}: phone={}, error={}",
@@ -163,6 +165,11 @@ class GabiaClient {
     try (Response response = httpClient.newCall(request).execute()) {
       String responseBody = readResponseBody(response);
 
+      if (responseBody.contains(GabiaApi.UNSUPPORTED_CHARACTER_CODE)) {
+        log.warn("SMS 발송 거절: phone={}, body={}", maskPhone(phone), responseBody);
+        throw new SmsException(SmsFailure.UNSUPPORTED_CHARACTER);
+      }
+
       if (!response.isSuccessful()) {
         throw new IOException(
             "Gabia SMS 요청 실패: status=" + response.code() + ", body=" + responseBody);
@@ -255,6 +262,8 @@ class GabiaClient {
     private static final String CLIENT_CREDENTIALS_GRANT_TYPE = "client_credentials";
 
     private static final String SUCCESS_CODE = "200";
+
+    private static final String UNSUPPORTED_CHARACTER_CODE = "not_supported_string_type";
 
     private GabiaApi() {}
   }
