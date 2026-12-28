@@ -12,4 +12,12 @@ public interface CoffeeChatSmsPort {
       Long senderId,
       String senderPhone,
       String receiverPhone);
+
+  void sendRequest(
+      String senderName,
+      String senderPart,
+      String body,
+      Long senderId,
+      String senderPhone,
+      String receiverPhone);
 }
