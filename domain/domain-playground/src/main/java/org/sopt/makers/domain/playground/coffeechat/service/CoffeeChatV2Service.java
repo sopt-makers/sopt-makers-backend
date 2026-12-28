@@ -1,5 +1,6 @@
 package org.sopt.makers.domain.playground.coffeechat.service;
 
+import static org.sopt.makers.domain.playground.coffeechat.exception.CoffeeChatFailure.COFFEE_CHAT_NOT_FOUND;
 import static org.sopt.makers.domain.playground.coffeechat.exception.CoffeeChatFailure.INVALID_COFFEE_CHAT_FILTER;
 
 import java.time.Clock;
@@ -16,6 +17,7 @@ import org.sopt.makers.domain.playground.coffeechat.CoffeeChat;
 import org.sopt.makers.domain.playground.coffeechat.CoffeeChatReview;
 import org.sopt.makers.domain.playground.coffeechat.enums.Career;
 import org.sopt.makers.domain.playground.coffeechat.enums.CoffeeChatSection;
+import org.sopt.makers.domain.playground.coffeechat.enums.CoffeeChatTopicChip;
 import org.sopt.makers.domain.playground.coffeechat.enums.CoffeeChatTopicType;
 import org.sopt.makers.domain.playground.coffeechat.enums.WorkExperience;
 import org.sopt.makers.domain.playground.coffeechat.exception.CoffeeChatException;
@@ -92,6 +94,33 @@ public class CoffeeChatV2Service {
         .filter(c -> isBlank(search) || matchesSearch(users.get(c.memberId()), search))
         .map(c -> toCard(c, users.get(c.memberId()), userId, now))
         .toList();
+  }
+
+  public SummaryResult getCoffeeChatSummary(Long userId, Long memberId) {
+    CoffeeChat coffeeChat =
+        coffeeChatRepositoryPort
+            .findByMemberId(memberId)
+            .filter(c -> c.isCoffeeChatActivate() || c.isMine(userId))
+            .orElseThrow(() -> new CoffeeChatException(COFFEE_CHAT_NOT_FOUND));
+    UserDetail user = coffeeChatUserPort.getUserDetail(memberId);
+
+    return new SummaryResult(
+        memberId,
+        coffeeChat.coffeeChatBio(),
+        user.profileImage(),
+        user.name(),
+        workExperienceTitle(coffeeChat.career()),
+        organization(user),
+        companyJob(user),
+        blankToNull(coffeeChat.introduction()),
+        coffeeChat.sections().stream().map(CoffeeChatSection::getTitle).toList(),
+        topicTitles(coffeeChat),
+        coffeeChat.topic(),
+        coffeeChat.meetingType().getTitle(),
+        blankToNull(coffeeChat.guideline()),
+        coffeeChat.isMine(userId),
+        !coffeeChat.isCoffeeChatActivate(),
+        CoffeeChatTopicChip.selectableFor(coffeeChat.coffeeChatTopicTypes()));
   }
 
   private CardResult toCard(
@@ -183,6 +212,10 @@ public class CoffeeChatV2Service {
     return isBlank(activity.part()) ? "" : Part.fromString(activity.part()).getName();
   }
 
+  private static String blankToNull(String value) {
+    return isBlank(value) ? null : value;
+  }
+
   private static boolean isBlank(String value) {
     return value == null || value.isBlank();
   }
@@ -209,4 +242,22 @@ public class CoffeeChatV2Service {
       boolean isNew,
       boolean isMine,
       boolean isBlind) {}
+
+  public record SummaryResult(
+      Long memberId,
+      String bio,
+      String profileImage,
+      String name,
+      String career,
+      String organization,
+      String companyJob,
+      String introduction,
+      List<String> sections,
+      List<String> topicTypeList,
+      String topic,
+      String meetingType,
+      String guideline,
+      boolean isMine,
+      boolean isBlind,
+      List<CoffeeChatTopicChip> topicChips) {}
 }

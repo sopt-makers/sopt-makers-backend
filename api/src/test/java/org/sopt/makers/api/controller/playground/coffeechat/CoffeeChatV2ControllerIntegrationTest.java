@@ -178,6 +178,37 @@ class CoffeeChatV2ControllerIntegrationTest {
         .andExpect(jsonPath("$.data.coffeeChatReviewList[0].topicTypeList", contains("면접")));
   }
 
+  @Test
+  @DisplayName("상세는 칩이 있는 주제만 내려주고, 비어 있는 자기소개와 유의사항은 null로 준다")
+  void getsSummary() throws Exception {
+    mvc.perform(get(BASE + "/" + worker))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.memberId").value(worker))
+        .andExpect(jsonPath("$.data.career").value("직장 경험"))
+        .andExpect(jsonPath("$.data.introduction").value(nullValue()))
+        .andExpect(jsonPath("$.data.guideline").value(nullValue()))
+        .andExpect(jsonPath("$.data.meetingType").value("온/오프라인"))
+        .andExpect(jsonPath("$.data.phone").doesNotExist())
+        .andExpect(jsonPath("$.data.topicChipList[*].topicType", contains("포트폴리오")))
+        .andExpect(
+            jsonPath(
+                "$.data.topicChipList[0].chipList[*].code",
+                contains(
+                    "PORTFOLIO_PROJECT_SELECTION",
+                    "PORTFOLIO_CONTRIBUTION",
+                    "PORTFOLIO_FEEDBACK")));
+  }
+
+  @Test
+  @DisplayName("숨긴 커피챗은 본인만 상세를 볼 수 있다")
+  void hidesBlindSummaryFromOthers() throws Exception {
+    mvc.perform(get(BASE + "/" + hidden)).andExpect(status().isNotFound());
+    mvc.perform(get(BASE + "/" + me))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.isBlind").value(true))
+        .andExpect(jsonPath("$.data.topicChipList", empty()));
+  }
+
   private long user(String name, String university) {
     jdbc.update(
         "INSERT INTO users (name, phone, auth_platform_id, auth_platform_type, university,"

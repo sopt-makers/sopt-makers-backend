@@ -38,4 +38,16 @@ public interface CoffeeChatV2Api {
       @Parameter(description = "실무 경험: 인턴 경험, 직장 경험, 창업 중, 프리랜서") String career,
       @Parameter(description = "파트: 기획, 디자인, 안드로이드, iOS, 웹, 서버") String part,
       @Parameter(description = "이름·학교·회사명 검색어") String search);
+
+  @Operation(
+      summary = "커피챗 상세 조회 (요약 모달)",
+      description =
+          """
+          요약 모달과 제안 폼에 필요한 정보를 함께 조회합니다. 다른 회원이 숨긴 커피챗은 404 입니다.
+          - introduction, guideline 은 입력하지 않았으면 null 이고, 이때 해당 영역을 표시하지 않습니다.
+          - topicChipList 는 등록한 주제 중 칩이 있는 주제만 담습니다. 기타는 항상 제외합니다.
+          - topicChipList 가 빈 배열이면 칩 영역을 숨기고 메시지를 필수로 받습니다.
+          """)
+  ResponseEntity<BaseResponse<?>> getCoffeeChatSummary(
+      @Parameter(hidden = true) Long userId, Long memberId);
 }
