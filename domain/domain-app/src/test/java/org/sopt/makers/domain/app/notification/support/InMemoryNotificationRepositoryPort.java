@@ -60,6 +60,13 @@ public final class InMemoryNotificationRepositoryPort implements NotificationRep
   }
 
   @Override
+  public long countOfficialNoticeReadMembers(Long noticeId) {
+    return findOfficialNoticeRecipientStatuses(noticeId).stream()
+        .filter(NoticeRecipientStatus::hasRead)
+        .count();
+  }
+
+  @Override
   public void saveAll(List<Notification> notifications) {
     notifications.forEach(n -> store.add(copy(n, sequence++, n.isRead())));
   }

@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.sopt.makers.api.controller.app.AppChannelMockMvc;
 import org.sopt.makers.domain.app.notification.exception.NotificationException;
 import org.sopt.makers.domain.app.notification.service.OfficialNoticeMemberService;
@@ -83,5 +85,34 @@ class AppOfficialNoticeMemberControllerTest {
   @Test
   void noticeId가_숫자가_아니면_400() throws Exception {
     mockMvc.perform(get("/api/v2/official-notices/abc/members")).andExpect(status().isBadRequest());
+  }
+
+  @ParameterizedTest
+  @ValueSource(longs = {0L, 4L})
+  void 확인_인원수만_내려준다(long readCount) throws Exception {
+    when(officialNoticeMemberService.getReadCount(4242L)).thenReturn(readCount);
+
+    mockMvc
+        .perform(get("/api/v2/official-notices/4242/read-count"))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .json(
+                    """
+                    {
+                      "success": true,
+                      "message": "공식 공지 확인 인원수 조회에 성공했습니다.",
+                      "data": {"readCount": %d}
+                    }
+                    """
+                        .formatted(readCount),
+                    JsonCompareMode.STRICT));
+  }
+
+  @Test
+  void 확인_인원수_조회의_noticeId가_숫자가_아니면_400() throws Exception {
+    mockMvc
+        .perform(get("/api/v2/official-notices/abc/read-count"))
+        .andExpect(status().isBadRequest());
   }
 }

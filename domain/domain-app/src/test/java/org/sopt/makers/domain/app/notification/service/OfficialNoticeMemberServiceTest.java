@@ -143,6 +143,24 @@ class OfficialNoticeMemberServiceTest {
         .isEqualTo(NOT_FOUND_NOTIFICATION);
   }
 
+  @Test
+  @DisplayName("확인 인원수는 알림을 하나라도 읽은 유저 수이고 유저 정보는 조회하지 않는다")
+  void countsReadMembers() {
+    receive(ME, true);
+    receive(ME, true);
+    receive(20L, false);
+    receive(21L, true);
+
+    assertThat(officialNoticeMemberService.getReadCount(NOTICE_ID)).isEqualTo(2L);
+    assertThat(userPort.profileLookups).isZero();
+  }
+
+  @Test
+  @DisplayName("공지의 알림 기록이 없어도 확인 인원수는 예외 없이 0이다")
+  void countsZeroWhenNoticeHasNoRecipient() {
+    assertThat(officialNoticeMemberService.getReadCount(NOTICE_ID)).isZero();
+  }
+
   private void receive(Long userId, boolean isRead) {
     notificationRepositoryPort.add(
         new Notification(
@@ -164,6 +182,7 @@ class OfficialNoticeMemberServiceTest {
   private static final class FakeAppNotificationUserPort implements AppNotificationUserPort {
 
     private final Map<Long, NoticeMemberProfile> profiles = new LinkedHashMap<>();
+    private int profileLookups;
 
     void add(Long userId, String name, String part) {
       profiles.put(
@@ -177,6 +196,7 @@ class OfficialNoticeMemberServiceTest {
 
     @Override
     public List<NoticeMemberProfile> findNoticeMemberProfiles(Collection<Long> userIds) {
+      profileLookups++;
       return userIds.stream().filter(profiles::containsKey).map(profiles::get).toList();
     }
   }

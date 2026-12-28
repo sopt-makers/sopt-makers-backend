@@ -19,6 +19,8 @@ public interface NotificationRepositoryPort {
 
   List<NoticeRecipientStatus> findOfficialNoticeRecipientStatuses(Long noticeId);
 
+  long countOfficialNoticeReadMembers(Long noticeId);
+
   void saveAll(List<Notification> notifications);
 
   int markAsRead(Long userId, String notificationId);

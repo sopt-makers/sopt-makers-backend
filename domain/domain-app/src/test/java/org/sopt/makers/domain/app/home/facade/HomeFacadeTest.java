@@ -389,6 +389,11 @@ class HomeFacadeTest {
     }
 
     @Override
+    public long countOfficialNoticeReadMembers(Long noticeId) {
+      return 0;
+    }
+
+    @Override
     public void deleteAllByUserId(Long userId) {}
   }
 
