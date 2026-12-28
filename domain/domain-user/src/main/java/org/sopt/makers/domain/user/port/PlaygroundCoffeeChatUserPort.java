@@ -18,7 +18,8 @@ public interface PlaygroundCoffeeChatUserPort {
       Boolean isPhoneBlind,
       String university,
       List<ActivityInfo> activities,
-      Optional<CareerDetail> lastCareer) {}
+      Optional<CareerDetail> lastCareer,
+      List<String> companyNames) {}
 
   record CareerDetail(String companyName, String title) {}
 

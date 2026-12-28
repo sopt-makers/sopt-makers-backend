@@ -45,6 +45,13 @@ public class CoffeeChatRepositoryAdapter implements CoffeeChatRepositoryPort {
   }
 
   @Override
+  public List<CoffeeChat> findAllVisibleTo(Long memberId) {
+    return coffeeChatJpaRepository.findAllVisibleTo(memberId).stream()
+        .map(CoffeeChatEntity::toDomain)
+        .toList();
+  }
+
+  @Override
   public boolean existsByMemberIdAndActive(Long memberId) {
     return coffeeChatJpaRepository.existsByMemberIdAndIsCoffeeChatActivateTrue(memberId);
   }

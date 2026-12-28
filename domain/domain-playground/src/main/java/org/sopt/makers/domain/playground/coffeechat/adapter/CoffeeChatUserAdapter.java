@@ -36,6 +36,7 @@ public class CoffeeChatUserAdapter implements CoffeeChatUserPort {
         info.activities().stream()
             .map(a -> new ActivityInfo(a.generation(), a.part(), a.isSopt()))
             .toList(),
-        info.lastCareer().map(c -> new CareerDetail(c.companyName(), c.title())));
+        info.lastCareer().map(c -> new CareerDetail(c.companyName(), c.title())),
+        info.companyNames());
   }
 }

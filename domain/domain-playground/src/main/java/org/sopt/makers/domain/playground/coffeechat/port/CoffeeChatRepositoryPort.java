@@ -18,6 +18,8 @@ public interface CoffeeChatRepositoryPort {
 
   List<CoffeeChat> findAllByIds(Collection<Long> ids);
 
+  List<CoffeeChat> findAllVisibleTo(Long memberId);
+
   boolean existsByMemberIdAndActive(Long memberId);
 
   void delete(Long id);

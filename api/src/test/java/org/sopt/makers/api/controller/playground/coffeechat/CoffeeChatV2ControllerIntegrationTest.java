@@ -1,6 +1,8 @@
 package org.sopt.makers.api.controller.playground.coffeechat;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -12,6 +14,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.sopt.makers.api.common.security.authentication.CustomAuthentication;
 import org.sopt.makers.domain.auth.port.OAuthAuthenticatorPort;
 import org.sopt.makers.domain.auth.port.SmsSenderPort;
@@ -87,6 +91,68 @@ class CoffeeChatV2ControllerIntegrationTest {
   void tearDown() {
     SecurityContextHolder.clearContext();
     cleanUp();
+  }
+
+  @Test
+  @DisplayName("목록은 숨긴 내 커피챗을 맨 앞에, 나머지는 최신순으로 주고 다른 회원이 숨긴 커피챗은 뺀다")
+  void listsVisibleCoffeeChats() throws Exception {
+    mvc.perform(get(BASE))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.coffeeChatList[*].name", contains("나회원", "박학생", "이직장")))
+        .andExpect(jsonPath("$.data.coffeeChatList[0].isMine").value(true))
+        .andExpect(jsonPath("$.data.coffeeChatList[0].isBlind").value(true))
+        .andExpect(jsonPath("$.data.coffeeChatList[0].career").value(nullValue()))
+        .andExpect(jsonPath("$.data.coffeeChatList[0].organization").value("솝트대학교"))
+        .andExpect(jsonPath("$.data.coffeeChatList[1].isNew").value(true))
+        .andExpect(jsonPath("$.data.coffeeChatList[1].isBlind").value(false))
+        .andExpect(jsonPath("$.data.coffeeChatList[2].isNew").value(false))
+        .andExpect(jsonPath("$.data.coffeeChatList[2].career").value("직장 경험"))
+        .andExpect(jsonPath("$.data.coffeeChatList[2].organization").value("구글"))
+        .andExpect(jsonPath("$.data.coffeeChatList[2].companyJob").value("Product Designer"))
+        .andExpect(
+            jsonPath(
+                "$.data.coffeeChatList[2].soptActivities", contains("35기 디자인", "4기 메이커스", "28기 웹")))
+        .andExpect(
+            jsonPath("$.data.coffeeChatList[2].topicTypeList", contains("포트폴리오", "커리어", "기타")));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "section, 디자인, 이직장",
+    "topicType, 면접, 박학생",
+    "career, 직장 경험, 이직장",
+    "part, 디자인, 이직장",
+    "search, 토스, 이직장",
+    "search, 서울대, 박학생",
+    "search, 이직, 이직장"
+  })
+  @DisplayName("조건에 맞는 커피챗만 준다")
+  void filters(String name, String value, String expected) throws Exception {
+    mvc.perform(get(BASE).param(name, value))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.coffeeChatList[*].name", contains(expected)));
+  }
+
+  @Test
+  @DisplayName("빈 문자열 조건은 무시하고, 없는 파트나 해당자가 없는 경력은 빈 배열을 준다")
+  void handlesBlankAndUnmatchedFilters() throws Exception {
+    mvc.perform(get(BASE).param("section", "").param("career", "").param("search", ""))
+        .andExpect(jsonPath("$.data.coffeeChatList.length()").value(3));
+    mvc.perform(get(BASE).param("part", "없는파트"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.coffeeChatList", empty()));
+    mvc.perform(get(BASE).param("career", "프리랜서"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.coffeeChatList", empty()));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"section, 없는분야", "topicType, 없는주제", "career, 주니어 (0-3년)"})
+  @DisplayName("정해진 값이 아닌 필터는 400을 준다")
+  void rejectsInvalidFilter(String name, String value) throws Exception {
+    mvc.perform(get(BASE).param(name, value))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("유효하지 않은 커피챗 필터 값입니다."));
   }
 
   @Test

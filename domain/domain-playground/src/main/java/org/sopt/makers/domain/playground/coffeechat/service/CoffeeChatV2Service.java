@@ -1,19 +1,29 @@
 package org.sopt.makers.domain.playground.coffeechat.service;
 
+import static org.sopt.makers.domain.playground.coffeechat.exception.CoffeeChatFailure.INVALID_COFFEE_CHAT_FILTER;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.core.type.Part;
 import org.sopt.makers.domain.playground.coffeechat.CoffeeChat;
 import org.sopt.makers.domain.playground.coffeechat.CoffeeChatReview;
+import org.sopt.makers.domain.playground.coffeechat.enums.Career;
+import org.sopt.makers.domain.playground.coffeechat.enums.CoffeeChatSection;
 import org.sopt.makers.domain.playground.coffeechat.enums.CoffeeChatTopicType;
+import org.sopt.makers.domain.playground.coffeechat.enums.WorkExperience;
+import org.sopt.makers.domain.playground.coffeechat.exception.CoffeeChatException;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatRepositoryPort;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatReviewRepositoryPort;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatUserPort;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatUserPort.ActivityInfo;
+import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatUserPort.CareerDetail;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatUserPort.UserDetail;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +39,7 @@ public class CoffeeChatV2Service {
   private final CoffeeChatRepositoryPort coffeeChatRepositoryPort;
   private final CoffeeChatReviewRepositoryPort coffeeChatReviewRepositoryPort;
   private final CoffeeChatUserPort coffeeChatUserPort;
+  private final Clock clock;
 
   public List<ReviewResult> getRecentReviews() {
     List<CoffeeChatReview> reviews = coffeeChatReviewRepositoryPort.findTop6ByOrderByIdDesc();
@@ -58,9 +69,84 @@ public class CoffeeChatV2Service {
         .toList();
   }
 
+  public List<CardResult> getCoffeeChats(
+      Long userId, String section, String topicType, String career, String part, String search) {
+    CoffeeChatSection sectionFilter = parseFilter(section, CoffeeChatSection::fromTitle);
+    CoffeeChatTopicType topicTypeFilter = parseFilter(topicType, CoffeeChatTopicType::fromTitle);
+    WorkExperience careerFilter = parseFilter(career, WorkExperience::fromTitle);
+
+    List<CoffeeChat> coffeeChats =
+        coffeeChatRepositoryPort.findAllVisibleTo(userId).stream()
+            .filter(c -> sectionFilter == null || c.sections().contains(sectionFilter))
+            .filter(
+                c -> topicTypeFilter == null || c.coffeeChatTopicTypes().contains(topicTypeFilter))
+            .filter(c -> careerFilter == null || careerFilter.includes(c.career()))
+            .sorted(Comparator.comparing(c -> !c.isMine(userId)))
+            .toList();
+    Map<Long, UserDetail> users = getUsers(coffeeChats.stream().map(CoffeeChat::memberId).toList());
+    LocalDateTime now = LocalDateTime.now(clock);
+
+    return coffeeChats.stream()
+        .filter(c -> users.containsKey(c.memberId()))
+        .filter(c -> isBlank(part) || hasPart(users.get(c.memberId()), part))
+        .filter(c -> isBlank(search) || matchesSearch(users.get(c.memberId()), search))
+        .map(c -> toCard(c, users.get(c.memberId()), userId, now))
+        .toList();
+  }
+
+  private CardResult toCard(
+      CoffeeChat coffeeChat, UserDetail user, Long userId, LocalDateTime now) {
+    return new CardResult(
+        coffeeChat.memberId(),
+        coffeeChat.coffeeChatBio(),
+        topicTitles(coffeeChat),
+        user.profileImage(),
+        user.name(),
+        workExperienceTitle(coffeeChat.career()),
+        organization(user),
+        companyJob(user),
+        formatActivities(user.activities()),
+        coffeeChat.isNew(now),
+        coffeeChat.isMine(userId),
+        !coffeeChat.isCoffeeChatActivate());
+  }
+
   private Map<Long, UserDetail> getUsers(List<Long> userIds) {
     return coffeeChatUserPort.getUserDetails(userIds).stream()
         .collect(Collectors.toMap(UserDetail::id, Function.identity()));
+  }
+
+  private <T> T parseFilter(String value, Function<String, T> parser) {
+    if (isBlank(value)) {
+      return null;
+    }
+    try {
+      return parser.apply(value);
+    } catch (IllegalArgumentException e) {
+      throw new CoffeeChatException(INVALID_COFFEE_CHAT_FILTER);
+    }
+  }
+
+  private boolean hasPart(UserDetail user, String part) {
+    return user.activities().stream().anyMatch(a -> part.equalsIgnoreCase(partName(a)));
+  }
+
+  private boolean matchesSearch(UserDetail user, String search) {
+    return Stream.concat(Stream.of(user.name()), user.companyNames().stream())
+            .anyMatch(value -> value.contains(search))
+        || (user.university() != null && user.university().contains(search));
+  }
+
+  private String organization(UserDetail user) {
+    return user.lastCareer().map(CareerDetail::companyName).orElse(user.university());
+  }
+
+  private String companyJob(UserDetail user) {
+    return user.lastCareer().map(CareerDetail::title).orElse(null);
+  }
+
+  private String workExperienceTitle(Career career) {
+    return WorkExperience.from(career).map(WorkExperience::getTitle).orElse(null);
   }
 
   private List<String> topicTitles(CoffeeChat coffeeChat) {
@@ -109,4 +195,18 @@ public class CoffeeChatV2Service {
       List<String> soptActivities,
       String content,
       List<String> topicTypeList) {}
+
+  public record CardResult(
+      Long memberId,
+      String bio,
+      List<String> topicTypeList,
+      String profileImage,
+      String name,
+      String career,
+      String organization,
+      String companyJob,
+      List<String> soptActivities,
+      boolean isNew,
+      boolean isMine,
+      boolean isBlind) {}
 }
