@@ -21,7 +21,8 @@ public enum CoffeeChatSuccessCode implements SuccessCode {
   DELETE_COFFEE_CHAT_DETAILS(200, "커피챗 정보 삭제 성공"),
   CREATE_COFFEE_CHAT_REVIEW(200, "커피챗 리뷰 등록 성공"),
   GET_RECENT_COFFEE_CHAT_REVIEWS(200, "최근 커피챗 리뷰 조회 성공"),
-  GET_RANDOM_COFFEE_CHAT_LIST(200, "랜덤 커피챗 목록 조회 성공");
+  GET_RANDOM_COFFEE_CHAT_LIST(200, "랜덤 커피챗 목록 조회 성공"),
+  GET_COFFEE_CHAT_REVIEWS(200, "커피챗 후기 목록 조회 성공");
 
   private final int statusCode;
   private final String message;

@@ -1,5 +1,6 @@
 package org.sopt.makers.storage.db.playground.coffeechat.adapter;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,13 @@ public class CoffeeChatRepositoryAdapter implements CoffeeChatRepositoryPort {
   @Override
   public Optional<CoffeeChat> findByMemberId(Long memberId) {
     return coffeeChatJpaRepository.findByMemberId(memberId).map(CoffeeChatEntity::toDomain);
+  }
+
+  @Override
+  public List<CoffeeChat> findAllByIds(Collection<Long> ids) {
+    return coffeeChatJpaRepository.findAllById(ids).stream()
+        .map(CoffeeChatEntity::toDomain)
+        .toList();
   }
 
   @Override
