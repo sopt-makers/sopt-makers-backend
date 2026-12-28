@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.sopt.makers.core.type.Part;
 import org.sopt.makers.domain.playground.coffeechat.CoffeeChat;
+import org.sopt.makers.domain.playground.coffeechat.CoffeeChatRequestMessage;
 import org.sopt.makers.domain.playground.coffeechat.CoffeeChatReview;
 import org.sopt.makers.domain.playground.coffeechat.enums.Career;
 import org.sopt.makers.domain.playground.coffeechat.enums.CoffeeChatSection;
@@ -21,8 +22,10 @@ import org.sopt.makers.domain.playground.coffeechat.enums.CoffeeChatTopicChip;
 import org.sopt.makers.domain.playground.coffeechat.enums.CoffeeChatTopicType;
 import org.sopt.makers.domain.playground.coffeechat.enums.WorkExperience;
 import org.sopt.makers.domain.playground.coffeechat.exception.CoffeeChatException;
+import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatHistoryRepositoryPort;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatRepositoryPort;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatReviewRepositoryPort;
+import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatSmsPort;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatUserPort;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatUserPort.ActivityInfo;
 import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatUserPort.CareerDetail;
@@ -39,8 +42,10 @@ public class CoffeeChatV2Service {
   private static final int MAKERS_GENERATION_OFFSET = 30;
 
   private final CoffeeChatRepositoryPort coffeeChatRepositoryPort;
+  private final CoffeeChatHistoryRepositoryPort coffeeChatHistoryRepositoryPort;
   private final CoffeeChatReviewRepositoryPort coffeeChatReviewRepositoryPort;
   private final CoffeeChatUserPort coffeeChatUserPort;
+  private final CoffeeChatSmsPort coffeeChatSmsPort;
   private final Clock clock;
 
   public List<ReviewResult> getRecentReviews() {
@@ -121,6 +126,30 @@ public class CoffeeChatV2Service {
         coffeeChat.isMine(userId),
         !coffeeChat.isCoffeeChatActivate(),
         CoffeeChatTopicChip.selectableFor(coffeeChat.coffeeChatTopicTypes()));
+  }
+
+  @Transactional
+  public void sendCoffeeChatRequest(
+      Long senderId, Long receiverId, String senderPhone, List<String> chipCodes, String message) {
+    CoffeeChat coffeeChat =
+        coffeeChatRepositoryPort
+            .findByMemberId(receiverId)
+            .filter(CoffeeChat::isCoffeeChatActivate)
+            .orElseThrow(() -> new CoffeeChatException(COFFEE_CHAT_NOT_FOUND));
+    String body =
+        CoffeeChatRequestMessage.of(coffeeChat.coffeeChatTopicTypes(), chipCodes, message).toBody();
+    UserDetail sender = coffeeChatUserPort.getUserDetail(senderId);
+    UserDetail receiver = coffeeChatUserPort.getUserDetail(receiverId);
+
+    // 문자는 되돌릴 수 없으므로 이력을 먼저 저장하고, 발송이 실패하면 이력도 롤백한다
+    coffeeChatHistoryRepositoryPort.save(receiverId, senderId, body);
+    coffeeChatSmsPort.sendRequest(
+        sender.name(),
+        String.join(", ", formatActivities(sender.activities())),
+        body,
+        senderId,
+        senderPhone,
+        receiver.phone());
   }
 
   private CardResult toCard(

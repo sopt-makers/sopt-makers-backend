@@ -1,9 +1,15 @@
 package org.sopt.makers.api.controller.playground.coffeechat;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,15 +23,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.sopt.makers.api.common.security.authentication.CustomAuthentication;
+import org.sopt.makers.clients.sms.exception.SmsException;
+import org.sopt.makers.clients.sms.exception.SmsFailure;
 import org.sopt.makers.domain.auth.port.OAuthAuthenticatorPort;
 import org.sopt.makers.domain.auth.port.SmsSenderPort;
 import org.sopt.makers.domain.auth.port.TokenIssuerPort;
+import org.sopt.makers.domain.playground.coffeechat.port.CoffeeChatSmsPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -48,6 +59,7 @@ class CoffeeChatV2ControllerIntegrationTest {
   @MockitoBean TokenIssuerPort tokenIssuerPort;
   @MockitoBean SmsSenderPort smsSenderPort;
   @MockitoBean OkHttpClient gabiaOkHttpClient;
+  @MockitoBean CoffeeChatSmsPort coffeeChatSmsPort;
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
@@ -207,6 +219,66 @@ class CoffeeChatV2ControllerIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.isBlind").value(true))
         .andExpect(jsonPath("$.data.topicChipList", empty()));
+  }
+
+  @Test
+  @DisplayName("칩만으로 제안하면 문자를 보내고 같은 본문을 이력에 남긴다")
+  void sendsRequestWithChips() throws Exception {
+    sendRequest(worker, "\"chipCodeList\":[\"PORTFOLIO_FEEDBACK\"]")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.message").value("커피챗 신청 성공"));
+
+    String body = "[포트폴리오]\n포트폴리오 피드백을 받고 싶어요";
+    verify(coffeeChatSmsPort).sendRequest("나회원", "36기 서버", body, me, "01012341234", phone(worker));
+    assertThat(histories()).containsExactly(body);
+  }
+
+  @Test
+  @DisplayName("문자 발송에 실패하면 이력을 남기지 않는다")
+  void rollsBackHistoryWhenSmsFails() throws Exception {
+    doThrow(new SmsException(SmsFailure.SMS_SEND_FAILED))
+        .when(coffeeChatSmsPort)
+        .sendRequest(any(), any(), any(), any(), any(), any());
+
+    sendRequest(worker, "\"content\":\"안녕하세요\"").andExpect(status().isInternalServerError());
+
+    assertThat(histories()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("보낼 수 없는 제안은 문자를 보내지 않는다")
+  void rejectsInvalidRequest() throws Exception {
+    sendRequest(worker, "\"content\":\" \"").andExpect(status().isBadRequest());
+    sendRequest(worker, "\"chipCodeList\":[\"INTERVIEW_PREPARATION\"]")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("선택할 수 없는 제안 칩입니다."));
+    sendRequest(worker, "\"content\":\"" + "가".repeat(501) + "\"")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.data.valid_content").value("본문은 500자를 초과할 수 없습니다."));
+    sendRequest(hidden, "\"content\":\"안녕하세요\"").andExpect(status().isNotFound());
+
+    verifyNoInteractions(coffeeChatSmsPort);
+    assertThat(histories()).isEmpty();
+  }
+
+  private ResultActions sendRequest(long receiverId, String fields) throws Exception {
+    return mvc.perform(
+        post(BASE)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                "{\"receiverId\":"
+                    + receiverId
+                    + ",\"senderPhone\":\"01012341234\","
+                    + fields
+                    + "}"));
+  }
+
+  private List<String> histories() {
+    return jdbc.queryForList("SELECT request_content FROM coffee_chat_history", String.class);
+  }
+
+  private String phone(long userId) {
+    return jdbc.queryForObject("SELECT phone FROM users WHERE id = ?", String.class, userId);
   }
 
   private long user(String name, String university) {

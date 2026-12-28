@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.sopt.makers.api.controller.playground.coffeechat.dto.CoffeeChatV2Request;
 import org.sopt.makers.core.response.BaseResponse;
 import org.springframework.http.ResponseEntity;
 
@@ -50,4 +51,15 @@ public interface CoffeeChatV2Api {
           """)
   ResponseEntity<BaseResponse<?>> getCoffeeChatSummary(
       @Parameter(hidden = true) Long userId, Long memberId);
+
+  @Operation(
+      summary = "커피챗 제안",
+      description =
+          """
+          커피챗을 연 회원에게 문자로 제안을 보냅니다.
+          - 칩을 1개 이상 고르거나 메시지를 입력해야 합니다. 고를 수 있는 칩이 없는 회원에게는 메시지가 필수입니다.
+          - 받는 회원이 등록한 주제의 칩이 아니면 400, 커피챗을 등록하지 않았거나 숨긴 회원이면 404 입니다.
+          """)
+  ResponseEntity<BaseResponse<?>> sendCoffeeChatRequest(
+      @Parameter(hidden = true) Long userId, CoffeeChatV2Request request);
 }
