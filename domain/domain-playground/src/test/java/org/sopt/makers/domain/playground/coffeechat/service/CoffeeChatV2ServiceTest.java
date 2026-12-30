@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,23 @@ class CoffeeChatV2ServiceTest {
           new CareerInfo("카카오", "프론트엔드 개발자", true, "2022-03", null),
           new CareerInfo("네이버", "프론트엔드 개발자", false, "2020-01", "2022-02"));
 
+  private CoffeeChat existingCoffeeChat() {
+    return new CoffeeChat(
+        10L,
+        MEMBER_ID,
+        true,
+        CAREER,
+        INTRODUCTION,
+        SECTIONS,
+        BIO,
+        TOPIC_TYPES,
+        TOPIC,
+        MEETING_TYPE,
+        GUIDELINE,
+        null,
+        null);
+  }
+
   // ======================================================
   // createCoffeeChatDetails
   // ======================================================
@@ -67,8 +85,16 @@ class CoffeeChatV2ServiceTest {
       when(coffeeChatRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       service.createCoffeeChatDetails(
-          MEMBER_ID, CAREER, INTRODUCTION, CAREERS,
-          SECTIONS, BIO, TOPIC_TYPES, TOPIC, MEETING_TYPE, GUIDELINE);
+          MEMBER_ID,
+          CAREER,
+          INTRODUCTION,
+          CAREERS,
+          SECTIONS,
+          BIO,
+          TOPIC_TYPES,
+          TOPIC,
+          MEETING_TYPE,
+          GUIDELINE);
 
       verify(coffeeChatRepositoryPort).save(any(CoffeeChat.class));
       verify(coffeeChatCareerPort).replaceAll(eq(MEMBER_ID), eq(CAREERS));
@@ -82,8 +108,16 @@ class CoffeeChatV2ServiceTest {
       assertThatThrownBy(
               () ->
                   service.createCoffeeChatDetails(
-                      MEMBER_ID, CAREER, INTRODUCTION, CAREERS,
-                      SECTIONS, BIO, TOPIC_TYPES, TOPIC, MEETING_TYPE, GUIDELINE))
+                      MEMBER_ID,
+                      CAREER,
+                      INTRODUCTION,
+                      CAREERS,
+                      SECTIONS,
+                      BIO,
+                      TOPIC_TYPES,
+                      TOPIC,
+                      MEETING_TYPE,
+                      GUIDELINE))
           .isInstanceOf(CoffeeChatException.class);
 
       verify(coffeeChatRepositoryPort, never()).save(any());
@@ -97,8 +131,16 @@ class CoffeeChatV2ServiceTest {
       when(coffeeChatRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       service.createCoffeeChatDetails(
-          MEMBER_ID, CAREER, INTRODUCTION, List.of(),
-          SECTIONS, BIO, TOPIC_TYPES, TOPIC, MEETING_TYPE, GUIDELINE);
+          MEMBER_ID,
+          CAREER,
+          INTRODUCTION,
+          List.of(),
+          SECTIONS,
+          BIO,
+          TOPIC_TYPES,
+          TOPIC,
+          MEETING_TYPE,
+          GUIDELINE);
 
       verify(coffeeChatRepositoryPort).save(any(CoffeeChat.class));
       verify(coffeeChatCareerPort).replaceAll(eq(MEMBER_ID), eq(List.of()));
@@ -111,8 +153,16 @@ class CoffeeChatV2ServiceTest {
       when(coffeeChatRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
       service.createCoffeeChatDetails(
-          MEMBER_ID, CAREER, INTRODUCTION, CAREERS,
-          SECTIONS, BIO, TOPIC_TYPES, TOPIC, MEETING_TYPE, GUIDELINE);
+          MEMBER_ID,
+          CAREER,
+          INTRODUCTION,
+          CAREERS,
+          SECTIONS,
+          BIO,
+          TOPIC_TYPES,
+          TOPIC,
+          MEETING_TYPE,
+          GUIDELINE);
 
       verify(coffeeChatRepositoryPort)
           .save(
@@ -121,6 +171,108 @@ class CoffeeChatV2ServiceTest {
                       cc.memberId().equals(MEMBER_ID)
                           && cc.career() == CAREER
                           && Boolean.TRUE.equals(cc.isCoffeeChatActivate())));
+    }
+  }
+
+  // ======================================================
+  // updateCoffeeChatDetails
+  // ======================================================
+
+  @Nested
+  @DisplayName("updateCoffeeChatDetails")
+  class UpdateCoffeeChatDetails {
+
+    @Test
+    @DisplayName("등록된 커피챗이 있으면 정보를 갱신하고 커리어도 교체한다")
+    void success() {
+      when(coffeeChatRepositoryPort.findByMemberId(MEMBER_ID))
+          .thenReturn(Optional.of(existingCoffeeChat()));
+      when(coffeeChatRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+      service.updateCoffeeChatDetails(
+          MEMBER_ID,
+          Career.FREELANCER,
+          "새 소개",
+          CAREERS,
+          SECTIONS,
+          "새 바이오",
+          TOPIC_TYPES,
+          "새 토픽",
+          MeetingType.OFFLINE,
+          "새 가이드라인");
+
+      verify(coffeeChatRepositoryPort).save(any(CoffeeChat.class));
+      verify(coffeeChatCareerPort).replaceAll(eq(MEMBER_ID), eq(CAREERS));
+    }
+
+    @Test
+    @DisplayName("등록된 커피챗이 없으면 예외를 던지고 저장하지 않는다")
+    void failWhenNotRegistered() {
+      when(coffeeChatRepositoryPort.findByMemberId(MEMBER_ID)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(
+              () ->
+                  service.updateCoffeeChatDetails(
+                      MEMBER_ID,
+                      CAREER,
+                      INTRODUCTION,
+                      CAREERS,
+                      SECTIONS,
+                      BIO,
+                      TOPIC_TYPES,
+                      TOPIC,
+                      MEETING_TYPE,
+                      GUIDELINE))
+          .isInstanceOf(CoffeeChatException.class);
+
+      verify(coffeeChatRepositoryPort, never()).save(any());
+      verify(coffeeChatCareerPort, never()).replaceAll(any(), any());
+    }
+
+    @Test
+    @DisplayName("수정 후 저장되는 커피챗의 career가 새 값으로 바뀐다")
+    void updatedCareerIsReflected() {
+      when(coffeeChatRepositoryPort.findByMemberId(MEMBER_ID))
+          .thenReturn(Optional.of(existingCoffeeChat()));
+      when(coffeeChatRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+      service.updateCoffeeChatDetails(
+          MEMBER_ID,
+          Career.FREELANCER,
+          INTRODUCTION,
+          CAREERS,
+          SECTIONS,
+          BIO,
+          TOPIC_TYPES,
+          TOPIC,
+          MEETING_TYPE,
+          GUIDELINE);
+
+      verify(coffeeChatRepositoryPort)
+          .save(org.mockito.ArgumentMatchers.argThat(cc -> cc.career() == Career.FREELANCER));
+    }
+
+    @Test
+    @DisplayName("커리어 목록이 비어 있어도 커피챗 수정은 정상 처리된다")
+    void successWithEmptyCareers() {
+      when(coffeeChatRepositoryPort.findByMemberId(MEMBER_ID))
+          .thenReturn(Optional.of(existingCoffeeChat()));
+      when(coffeeChatRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+      service.updateCoffeeChatDetails(
+          MEMBER_ID,
+          CAREER,
+          INTRODUCTION,
+          List.of(),
+          SECTIONS,
+          BIO,
+          TOPIC_TYPES,
+          TOPIC,
+          MEETING_TYPE,
+          GUIDELINE);
+
+      verify(coffeeChatRepositoryPort).save(any(CoffeeChat.class));
+      verify(coffeeChatCareerPort).replaceAll(eq(MEMBER_ID), eq(List.of()));
     }
   }
 
@@ -144,8 +296,42 @@ class CoffeeChatV2ServiceTest {
       assertThatThrownBy(
               () ->
                   service.createCoffeeChatDetails(
-                      MEMBER_ID, CAREER, INTRODUCTION, CAREERS,
-                      SECTIONS, BIO, TOPIC_TYPES, TOPIC, MEETING_TYPE, GUIDELINE))
+                      MEMBER_ID,
+                      CAREER,
+                      INTRODUCTION,
+                      CAREERS,
+                      SECTIONS,
+                      BIO,
+                      TOPIC_TYPES,
+                      TOPIC,
+                      MEETING_TYPE,
+                      GUIDELINE))
+          .isInstanceOf(UserException.class);
+    }
+
+    @Test
+    @DisplayName("updateCoffeeChatDetails: career adapter가 UserException을 던지면 서비스도 전파한다")
+    void updatePropagatesUserExceptionFromCareerAdapter() {
+      when(coffeeChatRepositoryPort.findByMemberId(MEMBER_ID))
+          .thenReturn(Optional.of(existingCoffeeChat()));
+      when(coffeeChatRepositoryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+      doThrow(new UserException(UserFailure.INVALID_CAREER_DATE))
+          .when(coffeeChatCareerPort)
+          .replaceAll(any(), any());
+
+      assertThatThrownBy(
+              () ->
+                  service.updateCoffeeChatDetails(
+                      MEMBER_ID,
+                      CAREER,
+                      INTRODUCTION,
+                      CAREERS,
+                      SECTIONS,
+                      BIO,
+                      TOPIC_TYPES,
+                      TOPIC,
+                      MEETING_TYPE,
+                      GUIDELINE))
           .isInstanceOf(UserException.class);
     }
   }

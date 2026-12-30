@@ -1,6 +1,7 @@
 package org.sopt.makers.domain.playground.coffeechat.service;
 
 import static org.sopt.makers.domain.playground.coffeechat.exception.CoffeeChatFailure.ALREADY_EXISTS_COFFEE_CHAT;
+import static org.sopt.makers.domain.playground.coffeechat.exception.CoffeeChatFailure.COFFEE_CHAT_NOT_REGISTERED;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +55,28 @@ public class CoffeeChatV2Service {
             guideline,
             null,
             null));
+    coffeeChatCareerPort.replaceAll(memberId, careers);
+  }
+
+  @Transactional
+  public void updateCoffeeChatDetails(
+      Long memberId,
+      Career career,
+      String introduction,
+      List<CareerInfo> careers,
+      List<CoffeeChatSection> sections,
+      String bio,
+      List<CoffeeChatTopicType> topicTypes,
+      String topic,
+      MeetingType meetingType,
+      String guideline) {
+    CoffeeChat coffeeChat =
+        coffeeChatRepositoryPort
+            .findByMemberId(memberId)
+            .orElseThrow(() -> new CoffeeChatException(COFFEE_CHAT_NOT_REGISTERED));
+    coffeeChatRepositoryPort.save(
+        coffeeChat.withInfo(
+            career, introduction, sections, bio, topicTypes, topic, meetingType, guideline));
     coffeeChatCareerPort.replaceAll(memberId, careers);
   }
 }

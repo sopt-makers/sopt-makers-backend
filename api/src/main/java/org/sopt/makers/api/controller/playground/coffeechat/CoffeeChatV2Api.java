@@ -14,4 +14,8 @@ public interface CoffeeChatV2Api {
   @Operation(summary = "커피챗 정보 등록 (v2 - 커리어 목록 포함)")
   ResponseEntity<BaseResponse<?>> createCoffeeChatDetails(
       Long userId, CoffeeChatDetailsV2Request request);
+
+  @Operation(summary = "커피챗 정보 수정 (v2 - 커리어 목록 포함)")
+  ResponseEntity<BaseResponse<?>> updateCoffeeChatDetails(
+      Long userId, CoffeeChatDetailsV2Request request);
 }
