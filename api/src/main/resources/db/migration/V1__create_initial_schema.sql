@@ -1612,3 +1612,11 @@ CREATE TABLE sopmodam_answer
     CONSTRAINT fk_sopmodam_answer_member FOREIGN KEY (member_id) REFERENCES users (id),
     CONSTRAINT uk_sopmodam_answer_question_member UNIQUE (question_id, member_id)
 );
+
+-- ============================================================
+-- coffee_chat.career 값 마이그레이션
+-- JUNIOR / MIDDLE / SENIOR → EMPLOYEE (직장 경험으로 통합)
+-- ============================================================
+UPDATE coffee_chat
+SET career = 'EMPLOYEE'
+WHERE career IN ('JUNIOR', 'MIDDLE', 'SENIOR');
