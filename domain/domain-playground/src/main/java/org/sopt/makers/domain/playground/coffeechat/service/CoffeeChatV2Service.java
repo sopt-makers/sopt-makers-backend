@@ -88,7 +88,6 @@ public class CoffeeChatV2Service {
             .filter(
                 c -> topicTypeFilter == null || c.coffeeChatTopicTypes().contains(topicTypeFilter))
             .filter(c -> careerFilter == null || careerFilter.includes(c.career()))
-            .sorted(Comparator.comparing(c -> !c.isMine(userId)))
             .toList();
     Map<Long, UserDetail> users = getUsers(coffeeChats.stream().map(CoffeeChat::memberId).toList());
     LocalDateTime now = LocalDateTime.now(clock);

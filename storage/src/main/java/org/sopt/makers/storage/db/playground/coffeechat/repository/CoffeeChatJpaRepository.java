@@ -16,7 +16,8 @@ public interface CoffeeChatJpaRepository extends JpaRepository<CoffeeChatEntity,
   @Query(
       "SELECT c FROM CoffeeChatEntity c"
           + " WHERE c.isCoffeeChatActivate = true OR c.memberId = :memberId"
-          + " ORDER BY c.createdAt DESC, c.id DESC")
+          + " ORDER BY CASE WHEN c.memberId = :memberId THEN 0 ELSE 1 END,"
+          + " c.createdAt DESC, c.id DESC")
   List<CoffeeChatEntity> findAllVisibleTo(@Param("memberId") Long memberId);
 
   boolean existsByMemberIdAndIsCoffeeChatActivateTrue(Long memberId);
