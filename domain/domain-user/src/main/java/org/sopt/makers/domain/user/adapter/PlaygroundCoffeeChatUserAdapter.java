@@ -3,6 +3,7 @@ package org.sopt.makers.domain.user.adapter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -67,6 +68,7 @@ public class PlaygroundCoffeeChatUserAdapter implements PlaygroundCoffeeChatUser
                     new ActivityInfo(
                         a.generation(), a.part() != null ? a.part().name() : "", a.isSopt()))
             .toList(),
-        lastCareer);
+        lastCareer,
+        careers.stream().map(UserCareer::companyName).filter(Objects::nonNull).toList());
   }
 }

@@ -14,7 +14,9 @@ public enum Career {
   JUNIOR("주니어 (0-3년)"),
   MIDDLE("미들 (4-8년)"),
   SENIOR("시니어 (9년 이상)"),
-  STARTUP("창업 중");
+  STARTUP("창업 중"),
+  WORK("직장 경험"),
+  FREELANCER("프리랜서");
 
   private final String title;
 

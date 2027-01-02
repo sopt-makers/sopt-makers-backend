@@ -28,28 +28,51 @@ public class CoffeeChatSmsAdapter implements CoffeeChatSmsPort {
       String senderPhone,
       String receiverPhone) {
     String topic = category == ChatCategory.COFFEE_CHAT ? TOPIC_COFFEE_CHAT : TOPIC_NOTE;
-    String message =
-        MESSAGE_TITLE
-            + "\n\n"
-            + "[이름] "
-            + senderName
-            + "\n"
-            + "[파트] "
-            + senderPart
-            + "\n"
-            + "[주제] "
-            + topic
-            + "\n"
-            + "[이런 내용이 궁금해요]\n"
-            + content
-            + "\n\n"
-            + "[멤버 프로필 링크]\n"
-            + String.format(PROFILE_URL_FORMAT, senderId)
-            + "\n\n"
-            + GUIDE_MESSAGE
-            + "\n\n"
-            + "[연락처] "
-            + senderPhone;
-    gabiaClient.send(receiverPhone, message);
+    String body = "[이런 내용이 궁금해요]\n" + content;
+    gabiaClient.send(
+        receiverPhone, buildMessage(senderName, senderPart, topic, body, senderId, senderPhone));
+  }
+
+  @Override
+  public void sendRequest(
+      String senderName,
+      String senderPart,
+      String body,
+      Long senderId,
+      String senderPhone,
+      String receiverPhone) {
+    gabiaClient.send(
+        receiverPhone,
+        buildMessage(
+            senderName, senderPart, TOPIC_COFFEE_CHAT, "\n" + body, senderId, senderPhone));
+  }
+
+  private String buildMessage(
+      String senderName,
+      String senderPart,
+      String topic,
+      String body,
+      Long senderId,
+      String senderPhone) {
+    return MESSAGE_TITLE
+        + "\n\n"
+        + "[이름] "
+        + senderName
+        + "\n"
+        + "[파트] "
+        + senderPart
+        + "\n"
+        + "[주제] "
+        + topic
+        + "\n"
+        + body
+        + "\n\n"
+        + "[멤버 프로필 링크]\n"
+        + String.format(PROFILE_URL_FORMAT, senderId)
+        + "\n\n"
+        + GUIDE_MESSAGE
+        + "\n\n"
+        + "[연락처] "
+        + senderPhone;
   }
 }

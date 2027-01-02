@@ -1,5 +1,6 @@
 package org.sopt.makers.domain.playground.coffeechat.port;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.sopt.makers.domain.playground.coffeechat.CoffeeChat;
@@ -14,6 +15,10 @@ public interface CoffeeChatRepositoryPort {
   Optional<CoffeeChat> findById(Long id);
 
   Optional<CoffeeChat> findByMemberId(Long memberId);
+
+  List<CoffeeChat> findAllByIds(Collection<Long> ids);
+
+  List<CoffeeChat> findAllVisibleTo(Long memberId);
 
   boolean existsByMemberIdAndActive(Long memberId);
 
